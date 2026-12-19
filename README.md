@@ -1,6 +1,9 @@
 EBGeometry-benchmarks
 ======================
 
+**The results: https://ebgeometry.github.io/EBGeometry-benchmarks/** · EBGeometry:
+[documentation](https://ebgeometry.github.io/EBGeometry/), [repository](https://github.com/EBGeometry/EBGeometry)
+
 Reproducible micro-benchmarks that put [EBGeometry](https://github.com/EBGeometry/EBGeometry)'s geometry
 queries next to other open-source libraries on tasks they have in common, so a reader can see how
 the tradeoffs play out and re-run the measurements on their own hardware. The point is the
