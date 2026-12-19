@@ -18,6 +18,11 @@
 //   - TriangleMeshDistance -- double, scalar (header-only, no SIMD). A signed-distance library like
 //                     TriMeshSDF; runs its queries in double, so it is not a same-precision comparison.
 
+// The common-3d-test-models data folder, set by the CMake build.
+#ifndef BENCHMARK_MODELS_DIR
+#define BENCHMARK_MODELS_DIR "../Submodules/common-3d-test-models/data"
+#endif
+
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -26,29 +31,31 @@
 #include <vector>
 
 #include <EBGeometry.hpp>
+#include <Source/EBGeometry_SimpleTimer.hpp>
 
 #include <fcpw/fcpw.h>
 #include <tmd/TriangleMeshDistance.h>
 
 using T    = float; // fcpw is float
 using Vec3 = EBGeometry::Vec3T<T>;
-using Meta = EBGeometry::DCEL::DefaultMetaData;
 
-// SIMD-optimal branching factor / SoA triangle width for T (what readIntoTriangleBVH would pick).
+// Branching factor and SoA triangle width. The width is the host's SIMD width (HostWidth, e.g. 8 floats
+// with AVX2): this benchmark runs on the host only, where the portable default (4) would leave the wider
+// SIMD kernel unused.
 constexpr std::size_t K = EBGeometry::BVH::DefaultBranchingRatio<T>();
-constexpr std::size_t W = EBGeometry::TriangleSoA::DefaultWidth<T>();
-using SDF               = EBGeometry::TriMeshSDF<T, Meta, K, W>;
+constexpr std::size_t W = EBGeometry::TriangleSoA::HostWidth<T>();
+using SDF               = EBGeometry::TriMeshSDF<T, K, W>;
 
 int
 main(int argc, char** argv)
 {
-  const std::string     objFile    = (argc > 1) ? argv[1] : "../Submodules/common-3d-test-models/data/armadillo.obj";
-  constexpr std::size_t numQueries = 100000;
-  constexpr std::size_t sampleSize = 500;
+  const std::string     objFile       = (argc > 1) ? argv[1] : BENCHMARK_MODELS_DIR "/armadillo.obj";
+  constexpr std::size_t numQueries    = 100000;
+  constexpr std::size_t sampleSize    = 500;
   constexpr std::size_t maxLeafGroups = 4;
 
   // Parse the mesh once -- shared preamble, not part of either library's timed build.
-  const auto        tris = EBGeometry::Parser::readIntoTriangles<T, Meta>(objFile);
+  const auto        tris = EBGeometry::Parser::readIntoTriangles<T>(objFile);
   const std::size_t nTri = tris.size();
 
   std::printf("MeshSDF closest-point: EBGeometry TriMeshSDF vs fcpw\n");
@@ -60,7 +67,7 @@ main(int argc, char** argv)
   Vec3 lo = +Vec3::max();
   Vec3 hi = -Vec3::max();
   for (const auto& tri : tris) {
-    for (const auto& p : tri->getVertexPositions()) {
+    for (const auto& p : tri.getVertexPositions()) {
       lo = min(lo, p);
       hi = max(hi, p);
     }
@@ -75,8 +82,10 @@ main(int argc, char** argv)
   }
 
   // ── EBGeometry TriMeshSDF ──
+  // The BVH lives in the pool, which must outlive it.
+  EBGeometry::Pool pool(EBGeometry::hostMemoryResource());
   timer.start();
-  const SDF sdf(tris, EBGeometry::BVH::Build::SAH, maxLeafGroups);
+  const SDF sdf(tris, pool, EBGeometry::BVH::Construction::SAH, maxLeafGroups);
   timer.stop();
   const double ebBuildMs = 1.0e3 * timer.seconds();
 
@@ -97,7 +106,7 @@ main(int argc, char** argv)
   F.reserve(nTri);
   timer.start();
   for (const auto& tri : tris) {
-    const auto& p    = tri->getVertexPositions();
+    const auto& p    = tri.getVertexPositions();
     const int   base = static_cast<int>(V.size());
     for (int k = 0; k < 3; k++) {
       V.emplace_back(fcpw::Vector<3>(p[k][0], p[k][1], p[k][2]));
@@ -131,7 +140,7 @@ main(int argc, char** argv)
   tmdTriangles.reserve(3 * nTri);
   timer.start();
   for (const auto& tri : tris) {
-    const auto& p    = tri->getVertexPositions();
+    const auto& p    = tri.getVertexPositions();
     const int   base = static_cast<int>(tmdVertices.size() / 3);
     for (int k = 0; k < 3; k++) {
       tmdVertices.push_back(double(p[k][0]));

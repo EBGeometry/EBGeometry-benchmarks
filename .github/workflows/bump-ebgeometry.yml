@@ -1,48 +1,46 @@
 name: Bump EBGeometry
 
-# Keeps Submodules/EBGeometry tracking the latest commit on EBGeometry's main branch, so a fresh
-# clone of this repo is never more than one polling interval stale. EBGeometry has no tagged
-# releases yet; once it starts cutting them, switch the `git ls-remote` below from
-# `refs/heads/main` to the latest tag (e.g. via the GitHub releases API) to track releases instead
-# of every main-branch commit.
+# Keeps Submodules/EBGeometry at EBGeometry's latest release. The benchmarks measure released versions
+# only, so that every result names a version (vMAJOR.MINOR.PATCH) a reader can install.
 #
-# Validate-then-commit: the candidate EBGeometry commit is built and run (via build-and-run.yml,
-# the same job CI.yml uses) BEFORE it is ever pinned. The `commit` job below only runs if that
-# validation job succeeds, so a broken EBGeometry commit never reaches main -- it just makes this
-# workflow run fail, which shows up in the Actions tab (and via GitHub's own failed-workflow
-# notifications, if enabled under your GitHub notification settings).
+# Once a day, this looks for a release tag newer than the pinned one. If there is one, the benchmarks are
+# built and run against it first (build-and-run.yml, the same job as CI.yml), and only if that succeeds is
+# a pull request opened that pins it; the maintainer merges it (main is protected: it changes only through
+# pull requests whose CI passes). A release the benchmarks no longer build against is never proposed: the run
+# fails instead, visible in the Actions tab, and the benchmarks are ported by hand.
 #
-# This only polls on a schedule -- it cannot react the instant EBGeometry's main branch moves.
-# Instant triggering needs a cross-repo `repository_dispatch`: a step at the end of EBGeometry's
-# own CI (on push to main) that calls the GitHub API to fire an event here, authenticated with a
-# fine-grained PAT stored as a secret in the EBGeometry repo. Deliberately not set up: it requires
-# minting a PAT and touching EBGeometry's own CI.yml.
+# A pull request opened with the workflow's own token does not start CI by itself, so this starts CI.yml on
+# the new branch (workflow_dispatch is the exception GitHub allows); its CI-passed check lands on the pull
+# request's head. Opening pull requests needs the repository setting that lets GitHub Actions create them.
 
 on:
   schedule:
-    - cron: "0 */6 * * *" # every 6 hours
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       changed: ${{ steps.check.outputs.changed }}
       latest: ${{ steps.check.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check for a newer EBGeometry main commit
+      - name: Look for a newer EBGeometry release
         id: check
         run: |
-          CURRENT=$(git ls-tree HEAD Submodules/EBGeometry | awk '{print $3}')
-          LATEST=$(git ls-remote https://github.com/rmrsk/EBGeometry.git refs/heads/main | awk '{print $1}')
-          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          git submodule update --init --depth 1 Submodules/EBGeometry
+          git -C Submodules/EBGeometry fetch --depth 1 --tags origin
+          CURRENT=$(git -C Submodules/EBGeometry describe --tags --exact-match HEAD 2>/dev/null || echo none)
+          # The newest tag of the form vMAJOR.MINOR.PATCH, by version order.
+          LATEST=$(git -C Submodules/EBGeometry tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
+          echo "Pinned: $CURRENT, latest release: $LATEST"
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-          if [ "$CURRENT" != "$LATEST" ]; then
+          if [ -n "$LATEST" ] && [ "$CURRENT" != "$LATEST" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -53,18 +51,38 @@ jobs:
     if: needs.check.outputs.changed == 'true'
     uses: ./.github/workflows/build-and-run.yml
     with:
-      ebgeometry-ref: ${{ needs.check.outputs.latest }}
+      ebgeometry-version: ${{ needs.check.outputs.latest }}
 
-  commit:
+  propose:
     needs: [check, validate]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Bump submodule pointer
+      - name: Open a pull request that pins the new release, unless one is open
         run: |
-          git update-index --cacheinfo 160000,${{ needs.check.outputs.latest }},Submodules/EBGeometry
+          branch="bump-ebgeometry-$VERSION"
+          if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -qv '^0$'; then
+            echo "A pull request for $VERSION is already open."
+            exit 0
+          fi
+          git submodule update --init --depth 1 Submodules/EBGeometry
+          git -C Submodules/EBGeometry fetch --depth 1 origin tag "$VERSION"
+          git -C Submodules/EBGeometry checkout "$VERSION"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "Bump EBGeometry submodule to ${{ needs.check.outputs.latest }}"
-          git push
+          git checkout -b "$branch"
+          git add Submodules/EBGeometry
+          git commit -m "Submodules: EBGeometry $VERSION"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" --label "CI & testing" \
+            --title "Submodules: EBGeometry $VERSION" \
+            --body "EBGeometry $VERSION is out, and every benchmark builds and agrees against it (checked by this workflow's validate job). This pins it. Merge it once CI passes."
+          gh workflow run CI.yml --ref "$branch"

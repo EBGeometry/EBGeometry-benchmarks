@@ -14,8 +14,11 @@ path = [
   ".gitignore",
   ".gitmodules",
   "README.md",
-  "**/GNUmakefile",
   "**/README.md",
+  ".clang-format",
+  ".pre-commit-config.yaml",
+  "CLAUDE.md",
+  "CONTRIBUTING.md",
 ]
 SPDX-FileCopyrightText = "2026 Robert Marskar <robert.marskar@sintef.no>"
 SPDX-License-Identifier = "GPL-3.0-or-later"

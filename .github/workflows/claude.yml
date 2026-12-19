@@ -1,0 +1,101 @@
+name: Claude Code
+
+# Security gate: every trigger below is checked against the triggering actor's actual
+# repository permission (job "check-mention") before the "claude" job is allowed to run.
+# github.actor is the user whose action fired the workflow (the commenter, reviewer, or
+# issue author/assigner, depending on event type), so this uniformly restricts every
+# @claude mention -- not just PR review comments -- to users with write or admin access,
+# regardless of which of the four event types below fired. Assigning an issue already
+# requires triage-or-higher access on GitHub's own side, so the "assigned" case is
+# redundant-but-harmless here; it is included anyway so the gate is applied uniformly
+# rather than special-cased per trigger.
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened, assigned]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  check-mention:
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - name: Check that the triggering actor has write access, and that a pull request is not from a fork
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              username: context.actor,
+            });
+            let allowed = ['admin', 'write'].includes(data.permission);
+            if (!allowed) {
+              core.notice(`@claude ignored: ${context.actor} has '${data.permission}' permission on this repo (needs write or admin).`);
+            }
+            // A pull request from a fork is reviewed on the fork, by its author, with their own Claude account: this
+            // repository's account is not spent on it, and its code is not run with this repository's secrets.
+            const prNumber = context.payload.pull_request?.number ??
+              (context.payload.issue?.pull_request ? context.payload.issue.number : undefined);
+            if (allowed && prNumber !== undefined) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: prNumber,
+              });
+              if (pr.head.repo === null || pr.head.repo.full_name !== `${context.repo.owner}/${context.repo.repo}`) {
+                allowed = false;
+                core.notice(`@claude ignored on #${prNumber}: it comes from a fork, whose author runs Claude on the fork with their own account (see CONTRIBUTING.md).`);
+              }
+            }
+            core.setOutput('allowed', allowed);
+
+  claude:
+    needs: check-mention
+    if: needs.check-mention.outputs.allowed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read # Required for Claude to read CI results on PRs
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The whole history: a review diffs the branch against its base, which a shallow clone does not have.
+          fetch-depth: 0
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+          # This is an optional setting that allows Claude to read CI results on PRs
+          additional_permissions: |
+            actions: read
+
+          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
+          # prompt: 'Update the pull request description to include a summary of changes.'
+
+          # Optional: Add claude_args to customize behavior and configuration
+          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
+          # or https://code.claude.com/docs/en/cli-reference for available options
+          # claude_args: '--allowed-tools Bash(gh pr *)'
