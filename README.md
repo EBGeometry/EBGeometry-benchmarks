@@ -101,6 +101,12 @@ python3 -m pip install -r Site/requirements.txt
 BENCH_EXTRA_RESULTS=build/results/<file>.json sphinx-build -E Site Site/_build/html
 ```
 
+Contributing a benchmark
+------------------------
+
+New benchmarks are welcome: another query, another kind of input, or another library on a task already here.
+Start with an issue that describes the comparison; `CONTRIBUTING.md` lists what a benchmark needs and every step.
+
 Keeping EBGeometry up to date
 ------------------------------
 
