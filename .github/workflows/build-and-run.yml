@@ -40,11 +40,5 @@ jobs:
       - name: Build
         run: cmake --build build --parallel $(nproc)
 
-      - name: NearestNeighbor
-        run: build/bin/NearestNeighbor
-
-      - name: MeshSDF
-        run: build/bin/MeshSDF
-
-      - name: RayTracing
-        run: build/bin/RayTracing
+      - name: Run every benchmark (quick mode) and check the answers
+        run: python3 bench.py run --quick

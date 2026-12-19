@@ -26,12 +26,27 @@ jobs:
   Benchmark:
     uses: ./.github/workflows/build-and-run.yml
 
+  Results:
+    name: Check the results files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate every results file
+        run: |
+          files=$(find results -name '*.json' 2>/dev/null || true)
+          if [ -z "$files" ]; then
+            echo "No results files."
+          else
+            python3 bench.py validate $files
+          fi
+
   CI-passed:
     # The single required status check. It runs even when a dependency fails or is canceled (a plain `needs` would
     # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
     # succeeded.
     if: always()
-    needs: [Lint, Benchmark]
+    needs: [Lint, Benchmark, Results]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every dependency to have succeeded

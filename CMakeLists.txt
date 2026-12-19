@@ -84,3 +84,26 @@ add_benchmark(RayTracing
   SOURCES main.cpp EBGeometryRays.cpp TinyBVHRays.cpp
   REQUIRES tinybvh/tiny_bvh.h common-3d-test-models/data
   INCLUDES ${SUBMODULES}/tinybvh)
+
+# What the results record about this build (bench.py reads it).
+string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE_UPPER)
+set(BENCHMARK_FLAGS "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER}}")
+if(BENCHMARKS_NATIVE AND NOT MSVC)
+  string(APPEND BENCHMARK_FLAGS " -march=native")
+endif()
+string(STRIP "${BENCHMARK_FLAGS}" BENCHMARK_FLAGS)
+if(BENCHMARKS_NATIVE)
+  set(BENCHMARK_NATIVE_JSON true)
+else()
+  set(BENCHMARK_NATIVE_JSON false)
+endif()
+file(WRITE ${CMAKE_BINARY_DIR}/build-info.json
+"{
+  \"compiler\": {\"id\": \"${CMAKE_CXX_COMPILER_ID}\", \"version\": \"${CMAKE_CXX_COMPILER_VERSION}\"},
+  \"flags\": \"${BENCHMARK_FLAGS}\",
+  \"build_type\": \"${CMAKE_BUILD_TYPE}\",
+  \"native\": ${BENCHMARK_NATIVE_JSON},
+  \"cmake\": \"${CMAKE_VERSION}\",
+  \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH}
+}
+")

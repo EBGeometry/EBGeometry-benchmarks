@@ -39,6 +39,24 @@ public:
     return "tinybvh " + m_name;
   }
 
+  std::string
+  contender() const override
+  {
+    return "tinybvh";
+  }
+
+  std::string
+  configuration() const override
+  {
+    return m_name;
+  }
+
+  std::vector<std::pair<std::string, std::string>>
+  params() const override
+  {
+    return {{"layout", m_name}};
+  }
+
   bool
   threadedBuild() const override
   {

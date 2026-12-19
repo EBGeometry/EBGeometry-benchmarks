@@ -2,87 +2,337 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Benchmark: EBGeometry PointCloudBVH and PointCloudHashGrid vs picoflann vs nanoflann vs kd3,
-// all-nearest-neighbor. 500k 3D points (double). Every point's nearest OTHER point. All five
-// verified against a brute-force sample. The KD-trees are used vanilla; distances are squared throughout.
+// Benchmark: nearest neighbors in a point cloud. For every point of the cloud, its k nearest *other*
+// points (k = 1 and k = 8): EBGeometry's PointCloudBVH and PointCloudHashGrid against nanoflann,
+// picoflann and kd3, in float and in double.
 //
-// Two point distributions are benchmarked in turn, since spatial data structures behave very
-// differently depending on how the points fill space:
-//   1. Uniform in the unit cube      -- points fill a 3D volume evenly (the easy, balanced case).
-//   2. On the unit-sphere surface    -- points lie on a 2D manifold: locally dense, globally hollow,
-//                                       a harder case for uniform grids (many empty cells inside).
-//
-// kd3 (https://github.com/KaruroChori/kd3) requires C++23 (std::expected/std::span), so this whole
-// benchmark is built with -std=c++23. kd3's headline "~2.2x query throughput vs nanoflann" is a
-// single-threaded FLOAT result (in kd3's own benchmark both query loops are plain serial loops; the
-// speedup is its SoA/SIMD per-query kernel, not multithreading). Here kd3 is run in double, which
-// halves that SIMD width -- the main reason it does not reach 2x in this table. It is also compiled
-// without -fopenmp, so its build is single-threaded like everything else here; kd3's docs quote a
-// much faster build, but that number is OpenMP-parallel (its author notes it is still faster serially).
-// So the `kd3 (double)` numbers are a fair single-threaded comparison, understated only by precision;
-// `kd3 (float)` is additionally reported as kd3's native SoA/SIMD best case -- a different-precision
-// reference (like TriangleMeshDistance's double column in the MeshSDF benchmark), not apples-to-apples.
+// The same work for every library:
+//   - The same points, drawn from a fixed random sequence (Bench::Rng), on two inputs: uniform in the
+//     unit cube (points fill a volume) and on the unit sphere (points on a surface: locally dense,
+//     globally hollow, the harder case for a uniform grid).
+//   - One query per point, in the same order for every library: along a Hilbert curve, so that
+//     consecutive queries are near each other (the order EBGeometry's own batch query uses). Computing
+//     that order is not timed.
+//   - Each query asks for the k nearest other points; the libraries that cannot exclude the query point
+//     ask for k + 1 and drop it.
+//   - Queries run on one thread, then on every thread (static chunks; the structures are read-only).
+//   - Builds run on one thread (kd3 is compiled without OpenMP).
+// EBGeometry's batch query (allNearestNeighbors(), one thread) is reported as a configuration of its own.
+// Every library's squared distances are checked against a double-precision brute force on a sample.
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <iomanip>
-#include <iostream>
+#include <cstdio>
 #include <limits>
-#include <random>
+#include <optional>
+#include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <EBGeometry.hpp>
-#include <Source/EBGeometry_Random.hpp>
-#include <Source/EBGeometry_SimpleTimer.hpp>
 
 #include <kd3/kd3.hpp>
 
 #include "nanoflann.hpp"
 #include "picoflann.h"
 
-using T    = double;
-using Vec3 = EBGeometry::Vec3T<T>;
-
-// kd3 tree, in double precision (its distance_t defaults to float; pin it to T for a fair comparison).
-using Kd3 = kd3::KdTree<kd3::limits<T, 3, T, std::uint32_t>>;
-
-// kd3 tree in its native float precision -- its SoA/SIMD best case (not a same-precision comparison).
-using Kd3f = kd3::KdTree<kd3::limits<float, 3, float, std::uint32_t>>;
-
-constexpr std::size_t   numPoints  = 500000;
-constexpr std::size_t   sampleSize = 500;
-constexpr std::uint64_t pointSeed  = 123456789ULL;
+#include "../Common/Bench.hpp"
 
 namespace {
 
-// picoflann adapter.
-struct Vec3Adapter
+constexpr uint64_t    PointSeed  = 123456789ull;
+constexpr std::size_t SampleSize = 500; // points checked against the brute force, per input
+constexpr std::size_t MaxK       = 8;
+constexpr std::size_t Chunk      = 256; // queries per chunk of the multi-threaded runs
+constexpr std::size_t NanoLeaf   = 10;  // nanoflann's leaf_max_size (its default)
+
+const char* const Benchmark = "nearest-neighbor";
+
+template <class T>
+using Vec3 = EBGeometry::Vec3T<T>;
+
+using Params = std::vector<std::pair<std::string, std::string>>;
+
+// The inputs, in double; each precision converts them.
+std::vector<Vec3<double>>
+uniformCube(const std::size_t a_n)
 {
-  inline T
-  operator()(const Vec3& a_p, int a_dim) const
+  Bench::Rng                rng{PointSeed};
+  std::vector<Vec3<double>> p(a_n);
+
+  for (auto& x : p) {
+    const double u = rng.uniform();
+    const double v = rng.uniform();
+    const double w = rng.uniform();
+    x              = Vec3<double>(u, v, w);
+  }
+
+  return p;
+}
+
+std::vector<Vec3<double>>
+sphereSurface(const std::size_t a_n)
+{
+  Bench::Rng                rng{PointSeed};
+  std::vector<Vec3<double>> p(a_n);
+
+  for (auto& x : p) {
+    const double u   = rng.normal();
+    const double v   = rng.normal();
+    const double w   = rng.normal();
+    const double len = std::sqrt(u * u + v * v + w * w);
+    x                = (len > 0.0) ? Vec3<double>(u / len, v / len, w / len) : Vec3<double>(1.0, 0.0, 0.0);
+  }
+
+  return p;
+}
+
+// One input in one precision: the points, the query order, and the brute-force answers of a sample.
+template <class T>
+struct Workload
+{
+  std::string                 name;
+  const std::vector<Vec3<T>>* points = nullptr;
+  std::vector<uint32_t>       order;  // the query order (Hilbert)
+  std::vector<std::size_t>    sample; // the checked points
+  std::vector<double>         truth;  // their k nearest squared distances, SampleSize x MaxK
+};
+
+// The MaxK nearest other squared distances of point a_i, by brute force in double.
+template <class T>
+void
+bruteForce(const std::vector<Vec3<T>>& a_p, const std::size_t a_i, double* a_out)
+{
+  for (std::size_t j = 0; j < MaxK; j++) {
+    a_out[j] = std::numeric_limits<double>::infinity();
+  }
+
+  const double qx = double(a_p[a_i][0]);
+  const double qy = double(a_p[a_i][1]);
+  const double qz = double(a_p[a_i][2]);
+
+  for (std::size_t i = 0; i < a_p.size(); i++) {
+    if (i == a_i) {
+      continue;
+    }
+
+    const double dx = double(a_p[i][0]) - qx;
+    const double dy = double(a_p[i][1]) - qy;
+    const double dz = double(a_p[i][2]) - qz;
+    const double d2 = dx * dx + dy * dy + dz * dz;
+
+    if (d2 < a_out[MaxK - 1]) {
+      std::size_t j = MaxK - 1;
+
+      while (j > 0 && a_out[j - 1] > d2) {
+        a_out[j] = a_out[j - 1];
+        j--;
+      }
+
+      a_out[j] = d2;
+    }
+  }
+}
+
+// A squared distance computed in T agrees with the double truth within T's rounding.
+template <class T>
+bool
+agrees(const double a_got, const double a_truth)
+{
+  const double tol = std::is_same_v<T, float> ? 1.0e-4 : 1.0e-9;
+  return std::abs(a_got - a_truth) <= tol * a_truth + 1.0e-12;
+}
+
+template <class T>
+Bench::Result
+resultFor(const Workload<T>& a_w, const std::size_t a_k)
+{
+  Bench::Result r;
+  r.benchmark = Benchmark;
+  r.input     = a_w.name;
+  r.inputSize = a_w.points->size();
+  r.seed      = PointSeed;
+  r.query     = "nearest-k" + std::to_string(a_k);
+  r.precision = std::is_same_v<T, float> ? "float" : "double";
+  r.unit      = "queries";
+  r.queries   = a_w.points->size();
+  return r;
+}
+
+// Checks the k nearest squared distances that a_get(point, d2) gives for the sampled points.
+template <class T, class Get>
+Bench::Check
+check(const Workload<T>& a_w, const std::size_t a_k, Get&& a_get)
+{
+  Bench::Check c;
+  c.reference = "brute-force";
+
+  for (std::size_t s = 0; s < a_w.sample.size(); s++) {
+    double d2[MaxK];
+    a_get(a_w.sample[s], d2);
+    bool ok = true;
+
+    for (std::size_t j = 0; j < a_k; j++) {
+      ok = ok && agrees<T>(d2[j], a_w.truth[s * MaxK + j]);
+    }
+
+    c.checked++;
+
+    if (!ok) {
+      c.mismatches++;
+      c.unexplained++;
+    }
+  }
+
+  return c;
+}
+
+// Runs one library over a workload, for k = 1 and k = MaxK. Lib provides:
+//   void build();                                               -- (re)builds the structure
+//   void knn(uint32_t point, std::size_t k, double* d2) const;  -- k nearest other squared distances
+//   std::optional<std::size_t> memoryBytes() const;
+template <class T, class Lib>
+void
+run(Lib&                        a_lib,
+    const Workload<T>&          a_w,
+    const std::string&          a_contender,
+    const std::string&          a_configuration,
+    const Params&               a_params,
+    const bool                  a_baseline,
+    const Bench::Options&       a_opt,
+    std::vector<Bench::Result>& a_out)
+{
+  const std::size_t n = a_w.points->size();
+
+  Bench::pin(a_opt.pinCpu);
+  const Bench::Stats build = Bench::timeMs(a_opt.reps, [&]() { a_lib.build(); });
+  Bench::pin(-1);
+
+  for (const std::size_t k : {std::size_t(1), MaxK}) {
+    Bench::Result r = resultFor(a_w, k);
+    r.contender     = a_contender;
+    r.configuration = a_configuration;
+    r.params        = a_params;
+    r.baseline      = a_baseline;
+    r.memoryBytes   = a_lib.memoryBytes();
+    r.builds.push_back({1, build});
+
+    // A sink the compiler cannot drop: the sum of every answer's last distance, per chunk owner.
+    std::vector<double> sinks(std::size_t(a_opt.threads), 0.0);
+
+    auto queries = [&](const int a_threads) {
+      Bench::parallelChunks(n, a_threads, Chunk, [&](std::size_t b, std::size_t m) {
+        double d2[MaxK];
+        double s = 0.0;
+
+        for (std::size_t i = b; i < b + m; i++) {
+          a_lib.knn(a_w.order[i], k, d2);
+          s += d2[k - 1];
+        }
+
+        sinks[(b / Chunk) % std::size_t(a_threads)] += s;
+      });
+    };
+
+    Bench::pin(a_opt.pinCpu);
+    r.rates.push_back({1, Bench::timeRate(a_opt.reps, n, [&]() { queries(1); })});
+    Bench::pin(-1);
+    r.rates.push_back({a_opt.threads, Bench::timeRate(a_opt.reps, n, [&]() { queries(a_opt.threads); })});
+
+    r.checks.push_back(check(a_w, k, [&](std::size_t i, double* d2) { a_lib.knn(uint32_t(i), k, d2); }));
+    a_out.push_back(r);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The libraries
+// ---------------------------------------------------------------------------------------------
+
+template <class T>
+struct EBGeometryBVH
+{
+  const std::vector<Vec3<T>>&                 points;
+  std::optional<EBGeometry::Pool>             pool;
+  std::optional<EBGeometry::PointCloudBVH<T>> bvh;
+
+  void
+  build()
   {
-    return a_p[a_dim];
+    bvh.reset();
+    pool.emplace(EBGeometry::hostMemoryResource());
+    bvh.emplace(*pool, points);
+  }
+
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    EBGeometry::PointCloud::Hit<T> hits[MaxK];
+    bvh->nearestNeighbors(a_i, a_k, hits);
+
+    for (std::size_t j = 0; j < a_k; j++) {
+      a_d2[j] = double(hits[j].distanceSquared);
+    }
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return pool->usedBytes();
   }
 };
 
-// nanoflann dataset adaptor over std::vector<Vec3>.
+template <class T>
+struct EBGeometryGrid
+{
+  const std::vector<Vec3<T>>&                      points;
+  std::optional<EBGeometry::Pool>                  pool;
+  std::optional<EBGeometry::PointCloudHashGrid<T>> grid;
+
+  void
+  build()
+  {
+    grid.reset();
+    pool.emplace(EBGeometry::hostMemoryResource());
+    grid.emplace(EBGeometry::PointCloudHashGrid<T>::build(*pool, points));
+  }
+
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    EBGeometry::PointCloud::Hit<T> hits[MaxK];
+    grid->nearestNeighbors(a_i, a_k, hits);
+
+    for (std::size_t j = 0; j < a_k; j++) {
+      a_d2[j] = double(hits[j].distanceSquared);
+    }
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return pool->usedBytes();
+  }
+};
+
+template <class T>
 struct NanoCloud
 {
-  const std::vector<Vec3>& pts;
-  inline std::size_t
+  const std::vector<Vec3<T>>& pts;
+
+  std::size_t
   kdtree_get_point_count() const
   {
     return pts.size();
   }
-  inline T
+
+  T
   kdtree_get_pt(const std::size_t a_idx, const std::size_t a_dim) const
   {
     return pts[a_idx][a_dim];
   }
+
   template <class BBOX>
   bool
   kdtree_get_bbox(BBOX&) const
@@ -90,327 +340,287 @@ struct NanoCloud
     return false;
   }
 };
-using NanoTree = nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<T, NanoCloud>, NanoCloud, 3>;
 
-// Uniformly sample the surface of the unit sphere: draw a 3D Gaussian and normalize, which is
-// rotationally symmetric and hence uniform over the sphere. Points lie on a 2D manifold embedded in
-// 3D -- locally dense, globally hollow.
-std::vector<Vec3>
-samplePointsOnSphere(std::size_t a_count, std::uint64_t a_seed)
+template <class T>
+struct Nanoflann
 {
-  std::mt19937_64             rng(a_seed);
-  std::normal_distribution<T> gauss(T(0), T(1));
+  using Tree = nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<T, NanoCloud<T>>, NanoCloud<T>, 3>;
 
-  std::vector<Vec3> points;
-  points.reserve(a_count);
+  NanoCloud<T>        cloud;
+  std::optional<Tree> tree;
 
-  for (std::size_t i = 0; i < a_count; i++) {
-    Vec3 v(gauss(rng), gauss(rng), gauss(rng));
-    T    len = v.length();
-    if (len < std::numeric_limits<T>::min()) {
-      v   = Vec3(T(1), T(0), T(0)); // Degenerate zero draw; nudge onto the sphere.
-      len = T(1);
-    }
-    points.emplace_back(v / len);
+  void
+  build()
+  {
+    tree.reset();
+    tree.emplace(3, cloud, nanoflann::KDTreeSingleIndexAdaptorParams(NanoLeaf));
   }
 
-  return points;
-}
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    std::size_t                idx[MaxK + 1];
+    T                          d2[MaxK + 1];
+    nanoflann::KNNResultSet<T> rs(a_k + 1);
+    rs.init(idx, d2);
+    const T q[3] = {cloud.pts[a_i][0], cloud.pts[a_i][1], cloud.pts[a_i][2]};
+    tree->findNeighbors(rs, q);
 
-T
-bruteForceNN2(std::size_t a_self, const std::vector<Vec3>& a_pos)
-{
-  T best = std::numeric_limits<T>::max();
-  for (std::size_t i = 0; i < a_pos.size(); i++) {
-    if (i != a_self) {
-      best = std::min(best, (a_pos[i] - a_pos[a_self]).length2());
+    std::size_t j = 0;
+
+    for (std::size_t m = 0; m <= a_k && j < a_k; m++) {
+      if (idx[m] != a_i) {
+        a_d2[j++] = double(d2[m]);
+      }
     }
   }
-  return best;
-}
 
-// Run the full all-nearest-neighbor comparison over one point distribution and print a table.
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return std::nullopt;
+  }
+};
+
+template <class T>
+struct PicoAdapter
+{
+  T
+  operator()(const Vec3<T>& a_p, int a_dim) const
+  {
+    return a_p[a_dim];
+  }
+};
+
+template <class T>
+struct Picoflann
+{
+  const std::vector<Vec3<T>>&               points;
+  picoflann::KdTreeIndex<3, PicoAdapter<T>> tree;
+
+  void
+  build()
+  {
+    tree.build(points);
+  }
+
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    // picoflann's search is const, but its searchKnn() wrapper is not: the const radiusSearch() with no
+    // radius (a negative one) and at most k + 1 results runs the same search.
+    const auto  res = tree.radiusSearch(points, points[a_i], -1.0, true, int(a_k + 1));
+    std::size_t j   = 0;
+
+    for (const auto& pr : res) {
+      if (pr.first != a_i && j < a_k) {
+        a_d2[j++] = pr.second;
+      }
+    }
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return std::nullopt;
+  }
+};
+
+template <class T>
+struct Kd3
+{
+  using Tree = kd3::KdTree<kd3::limits<T, 3, T, std::uint32_t>>;
+
+  const std::vector<Vec3<T>>& points;
+  std::optional<Tree>         tree;
+
+  void
+  build()
+  {
+    // kd3 builds from its own array of {coordinates, payload}, which it sorts in place: building that
+    // array is part of its build.
+    tree.reset();
+    std::vector<typename Tree::FatPoint> fat(points.size());
+
+    for (std::size_t i = 0; i < points.size(); i++) {
+      fat[i] = typename Tree::FatPoint{{points[i][0], points[i][1], points[i][2]}, uint32_t(i)};
+    }
+
+    auto t = Tree::build(fat);
+
+    if (!t) {
+      std::fprintf(stderr, "kd3: the build failed\n");
+      std::exit(1);
+    }
+
+    tree.emplace(std::move(*t));
+  }
+
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    typename Tree::KnnResult     buf[MaxK + 1];
+    const typename Tree::point_t q   = {points[a_i][0], points[a_i][1], points[a_i][2]};
+    const auto                   res = tree->query_knn(q, std::span<typename Tree::KnnResult>(buf, a_k + 1));
+    std::size_t                  j   = 0;
+
+    if (res) {
+      for (const auto& kr : *res) {
+        if (kr.payload_id != a_i && j < a_k) {
+          a_d2[j++] = double(kr.dist_sq);
+        }
+      }
+    }
+
+    while (j < a_k) {
+      a_d2[j++] = std::numeric_limits<double>::infinity();
+    }
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return std::nullopt;
+  }
+};
+
+// EBGeometry's batch query of every point's neighbors, on one thread: a configuration of its own.
+template <class T>
 void
-runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
+runBatch(const Workload<T>& a_w, const Bench::Options& a_opt, std::vector<Bench::Result>& a_out)
 {
-  const std::size_t n = a_positions.size();
+  EBGeometry::Pool                   pool(EBGeometry::hostMemoryResource());
+  const EBGeometry::PointCloudBVH<T> bvh(pool, *a_w.points);
+  const std::size_t                  n = a_w.points->size();
 
-  EBGeometry::SimpleTimer timer;
+  for (const std::size_t k : {std::size_t(1), MaxK}) {
+    std::vector<EBGeometry::PointCloud::Hit<T>> graph;
 
-  std::cout << "== " << a_label << " (" << n << " points, double) ==\n";
+    Bench::Result r = resultFor(a_w, k);
+    r.contender     = "EBGeometry";
+    r.configuration = "PointCloudBVH, batch";
+    r.params        = {{"K", "4"}, {"W", "4"}, {"query", "allNearestNeighbors"}};
+    r.memoryBytes   = pool.usedBytes();
 
-  // Query the flann trees in a spatially-coherent (Hilbert) order too, so their node cache is as warm
-  // as EBGeometry's leaf-order batch. EBGeometry gets its order free from the build; the flann libs
-  // must sort -- time that once so it can be folded in if desired.
-  timer.start();
-  const std::vector<std::uint32_t> order = EBGeometry::SFC::order<EBGeometry::SFC::Hilbert>(a_positions);
-  timer.stop();
-  const double sortUsPerPt = 1.0e6 * timer.seconds() / double(n);
+    Bench::pin(a_opt.pinCpu);
+    r.rates.push_back({1, Bench::timeRate(a_opt.reps, n, [&]() { graph = bvh.allNearestNeighbors(k); })});
+    Bench::pin(-1);
 
-  const std::size_t stride = n / sampleSize;
-  std::vector<T>    truth(sampleSize);
-  timer.start();
-  for (std::size_t s = 0; s < sampleSize; s++) {
-    truth[s] = bruteForceNN2(s * stride, a_positions);
-  }
-  timer.stop();
-  const double bruteUsPerPt = 1.0e6 * timer.seconds() / double(sampleSize);
-
-  auto ok = [&](T a_got, std::size_t a_s) {
-    return std::abs(a_got - truth[a_s]) <= 1.0e-9 * std::max(truth[a_s], T(1));
-  };
-
-  std::cout << std::left << std::setw(22) << "Method" << std::right << std::setw(12) << "Build(ms)" << std::setw(14)
-            << "Query(us/pt)" << std::setw(12) << "vs brute" << '\n';
-  std::cout << std::string(60, '-') << '\n';
-  std::cout << std::fixed;
-  std::cout << std::left << std::setw(22) << "Brute force" << std::right << std::setw(12) << "--" << std::setw(14)
-            << std::setprecision(3) << bruteUsPerPt << std::setw(12) << "1.0x" << '\n';
-
-  auto row = [&](const char* a_name, double a_buildMs, double a_queryUs, std::size_t a_bad) {
-    std::cout << std::left << std::setw(22) << a_name << std::right << std::setw(12) << std::setprecision(1)
-              << a_buildMs << std::setw(14) << std::setprecision(3) << a_queryUs << std::setw(11)
-              << std::setprecision(1) << bruteUsPerPt / a_queryUs << "x" << (a_bad ? "  MISMATCH!" : "") << '\n';
-  };
-
-  // ── EBGeometry PointCloudBVH (batched all-NN) ──
-  {
-    // The BVH's arrays live in the pool, which must outlive it.
-    EBGeometry::Pool pool(EBGeometry::hostMemoryResource());
-    timer.start();
-    const EBGeometry::PointCloudBVH<T> bvh(pool, a_positions);
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    timer.start();
-    const auto graph = bvh.allNearestNeighbors(1);
-    timer.stop();
-    const double queryUs = 1.0e6 * timer.seconds() / double(n);
-
-    std::size_t bad = 0;
-    for (std::size_t s = 0; s < sampleSize; s++) {
-      bad += !ok(graph[s * stride].distanceSquared, s);
-    }
-    row("PointCloudBVH", buildMs, queryUs, bad);
-  }
-
-  // ── EBGeometry PointCloudHashGrid (batched all-NN, uniform grid) ──
-  {
-    EBGeometry::Pool pool(EBGeometry::hostMemoryResource());
-    timer.start();
-    const auto grid = EBGeometry::PointCloudHashGrid<T>::build(pool, a_positions);
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    timer.start();
-    const auto graph = grid.allNearestNeighbors(1);
-    timer.stop();
-    const double queryUs = 1.0e6 * timer.seconds() / double(n);
-
-    std::size_t bad = 0;
-    for (std::size_t s = 0; s < sampleSize; s++) {
-      bad += !ok(graph[s * stride].distanceSquared, s);
-    }
-    row("PointCloudHashGrid", buildMs, queryUs, bad);
-  }
-
-  // ── picoflann (per-point searchKnn) ──
-  {
-    picoflann::KdTreeIndex<3, Vec3Adapter> kdtree;
-    timer.start();
-    kdtree.build(a_positions);
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    volatile T sink = T(0);
-    timer.start();
-    for (const std::uint32_t p : order) {
-      const auto res = kdtree.searchKnn(a_positions, a_positions[p], 2);
-      for (const auto& pr : res) {
-        if (pr.first != p) {
-          sink += pr.second;
-          break;
-        }
+    r.checks.push_back(check(a_w, k, [&](std::size_t i, double* d2) {
+      for (std::size_t j = 0; j < k; j++) {
+        d2[j] = double(graph[i * k + j].distanceSquared);
       }
-    }
-    timer.stop();
-    (void)sink;
-    const double queryUs = 1.0e6 * timer.seconds() / double(n);
+    }));
+    a_out.push_back(r);
+  }
+}
 
-    std::size_t bad = 0;
-    for (std::size_t s = 0; s < sampleSize; s++) {
-      const auto res = kdtree.searchKnn(a_positions, a_positions[s * stride], 2);
-      T          got = std::numeric_limits<T>::max();
-      for (const auto& pr : res) {
-        if (pr.first != s * stride) {
-          got = pr.second;
-          break;
-        }
-      }
-      bad += !ok(got, s);
-    }
-    row("picoflann", buildMs, queryUs, bad);
+template <class T>
+void
+runInput(const std::string&               a_name,
+         const std::vector<Vec3<double>>& a_points,
+         const Bench::Options&            a_opt,
+         std::vector<Bench::Result>&      a_out)
+{
+  std::vector<Vec3<T>> points(a_points.size());
+
+  for (std::size_t i = 0; i < points.size(); i++) {
+    points[i] = Vec3<T>(T(a_points[i][0]), T(a_points[i][1]), T(a_points[i][2]));
   }
 
-  // ── nanoflann (per-point findNeighbors, k=2) ──
+  Workload<T> w;
+  w.name   = a_name;
+  w.points = &points;
+  w.order  = EBGeometry::SFC::order<EBGeometry::SFC::Hilbert>(points);
+
+  const std::size_t stride = points.size() / SampleSize;
+
+  for (std::size_t s = 0; s < SampleSize; s++) {
+    w.sample.push_back(s * stride);
+  }
+
+  w.truth.resize(SampleSize * MaxK);
+  Bench::parallelChunks(SampleSize, a_opt.threads, 1, [&](std::size_t b, std::size_t m) {
+    for (std::size_t s = b; s < b + m; s++) {
+      bruteForce(points, w.sample[s], &w.truth[s * MaxK]);
+    }
+  });
+
+  std::printf("  %s, %s: running", a_name.c_str(), std::is_same_v<T, float> ? "float" : "double");
+  std::fflush(stdout);
+
   {
-    NanoCloud cloud{a_positions};
-    timer.start();
-    NanoTree index(3, cloud, nanoflann::KDTreeSingleIndexAdaptorParams(10 /* leaf_max_size */));
-    index.buildIndex();
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    auto nnOther = [&](std::size_t i) {
-      std::size_t                idx[2];
-      T                          d2[2];
-      nanoflann::KNNResultSet<T> rs(2);
-      rs.init(idx, d2);
-      const T qp[3] = {a_positions[i][0], a_positions[i][1], a_positions[i][2]};
-      index.findNeighbors(rs, qp);
-      // idx[0] is the point itself (distance 0); take the first neighbor that is not itself.
-      return (idx[0] != i) ? d2[0] : d2[1];
-    };
-
-    volatile T sink = T(0);
-    timer.start();
-    for (const std::uint32_t p : order) {
-      sink += nnOther(p);
-    }
-    timer.stop();
-    (void)sink;
-    const double queryUs = 1.0e6 * timer.seconds() / double(n);
-
-    std::size_t bad = 0;
-    for (std::size_t s = 0; s < sampleSize; s++) {
-      bad += !ok(nnOther(s * stride), s);
-    }
-    row("nanoflann", buildMs, queryUs, bad);
+    EBGeometryBVH<T> lib{points, {}, {}};
+    run(lib, w, "EBGeometry", "PointCloudBVH", {{"K", "4"}, {"W", "4"}}, true, a_opt, a_out);
   }
-
-  // ── kd3 (per-point query_knn, k=2) ──
   {
-    // kd3 builds from its own FatPoint {coords, payload} array (payload = cloud index), and sorts it
-    // in place. Constructing that array is kd3's required input format, so it is folded into the timed
-    // build (mirroring how fcpw's soup construction is timed as part of its build in MeshSDF).
-    std::vector<Kd3::FatPoint> fat(n);
-    timer.start();
-    for (std::size_t i = 0; i < n; i++) {
-      fat[i] = Kd3::FatPoint{{a_positions[i][0], a_positions[i][1], a_positions[i][2]}, static_cast<std::uint32_t>(i)};
-    }
-
-    auto treeExpected = Kd3::build(fat);
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    if (!treeExpected) {
-      row("kd3 (double)", buildMs, std::numeric_limits<double>::infinity(), sampleSize); // build failed
-    }
-    else {
-      const Kd3& tree = *treeExpected;
-
-      auto nnOther = [&](std::size_t i) -> T {
-        const Kd3::point_t            q = {a_positions[i][0], a_positions[i][1], a_positions[i][2]};
-        std::array<Kd3::KnnResult, 2> buf{};
-        const auto                    res = tree.query_knn(q, buf);
-        if (res) {
-          for (const auto& kr : *res) {
-            if (kr.payload_id != static_cast<std::uint32_t>(i)) { // skip the query point itself (dist 0)
-              return kr.dist_sq;
-            }
-          }
-        }
-        return std::numeric_limits<T>::max();
-      };
-
-      volatile T sink = T(0);
-      timer.start();
-      for (const std::uint32_t p : order) {
-        sink += nnOther(p);
-      }
-      timer.stop();
-      (void)sink;
-      const double queryUs = 1.0e6 * timer.seconds() / double(n);
-
-      std::size_t bad = 0;
-      for (std::size_t s = 0; s < sampleSize; s++) {
-        bad += !ok(nnOther(s * stride), s);
-      }
-      row("kd3 (double)", buildMs, queryUs, bad);
-    }
+    EBGeometryGrid<T> lib{points, {}, {}};
+    run(lib, w, "EBGeometry", "PointCloudHashGrid", {{"target_per_cell", "1"}}, false, a_opt, a_out);
   }
 
-  // ── kd3 in native float precision (its SoA/SIMD best case; NOT a same-precision comparison) ──
+  runBatch(w, a_opt, a_out);
+
   {
-    std::vector<Kd3f::FatPoint> fat(n);
-    timer.start();
-    for (std::size_t i = 0; i < n; i++) {
-      fat[i] = Kd3f::FatPoint{{static_cast<float>(a_positions[i][0]),
-                               static_cast<float>(a_positions[i][1]),
-                               static_cast<float>(a_positions[i][2])},
-                              static_cast<std::uint32_t>(i)};
-    }
-
-    auto treeExpected = Kd3f::build(fat);
-    timer.stop();
-    const double buildMs = 1.0e3 * timer.seconds();
-
-    if (!treeExpected) {
-      row("kd3 (float)", buildMs, std::numeric_limits<double>::infinity(), sampleSize); // build failed
-    }
-    else {
-      const Kd3f& tree = *treeExpected;
-
-      auto nnOther = [&](std::size_t i) -> float {
-        const Kd3f::point_t            q = {static_cast<float>(a_positions[i][0]),
-                                            static_cast<float>(a_positions[i][1]),
-                                            static_cast<float>(a_positions[i][2])};
-        std::array<Kd3f::KnnResult, 2> buf{};
-        const auto                     res = tree.query_knn(q, buf);
-        if (res) {
-          for (const auto& kr : *res) {
-            if (kr.payload_id != static_cast<std::uint32_t>(i)) {
-              return kr.dist_sq;
-            }
-          }
-        }
-        return std::numeric_limits<float>::max();
-      };
-
-      volatile float sink = 0.0f;
-      timer.start();
-      for (const std::uint32_t p : order) {
-        sink += nnOther(p);
-      }
-      timer.stop();
-      (void)sink;
-      const double queryUs = 1.0e6 * timer.seconds() / double(n);
-
-      // Float-precision cross-check: looser tolerance than the double methods (float has ~7 digits),
-      // since the returned squared distance is computed in float against the double brute-force truth.
-      std::size_t bad = 0;
-      for (std::size_t s = 0; s < sampleSize; s++) {
-        const double got = static_cast<double>(nnOther(s * stride));
-        bad += (std::abs(got - truth[s]) > 1.0e-4 * std::max(truth[s], 1.0)) ? 1 : 0;
-      }
-      row("kd3 (float)", buildMs, queryUs, bad);
-    }
+    Nanoflann<T> lib{NanoCloud<T>{points}, {}};
+    run(lib, w, "nanoflann", "KD-tree", {{"leaf_max_size", std::to_string(NanoLeaf)}}, false, a_opt, a_out);
+  }
+  {
+    Picoflann<T> lib{points, {}};
+    run(lib, w, "picoflann", "KD-tree", {}, false, a_opt, a_out);
+  }
+  {
+    Kd3<T> lib{points, {}};
+    run(lib, w, "kd3", "KD-tree", {}, false, a_opt, a_out);
   }
 
-  std::cout << "  flann/kd3 query loops iterate in Hilbert order (warm cache, like EBGeometry's leaf order).\n";
-  std::cout << "  One-time Hilbert sort the flann libs need for that order: " << std::setprecision(3) << sortUsPerPt
-            << " us/pt\n  (add to their query if counted; EBGeometry reuses its build order for free).\n\n";
+  std::printf(", done\n");
 }
 
 } // namespace
 
 int
-main()
+main(int argc, char** argv)
 {
-  std::cout << "All-nearest-neighbor: PointCloudBVH & PointCloudHashGrid vs picoflann vs nanoflann vs kd3\n\n";
+  const Bench::Options opt = Bench::parse(argc, argv);
 
-  runCase("Uniform in the unit cube", EBGeometry::Random::samplePoints<T>(numPoints, pointSeed));
-  runCase("On the unit-sphere surface", samplePointsOnSphere(numPoints, pointSeed));
+  if (!opt.rest.empty()) {
+    std::printf("usage: NearestNeighbor [options]\n%s", Bench::commonUsage());
+    return opt.rest.front() == "--help" ? 0 : 1;
+  }
+
+  const std::size_t n = opt.quick ? 50000 : 500000;
+
+  std::printf("Nearest neighbors: EBGeometry PointCloudBVH and PointCloudHashGrid vs nanoflann, picoflann, kd3\n");
+  std::printf(
+    "  %zu points per input; every point's k nearest other points, k = 1 and %zu, in Hilbert order\n", n, MaxK);
+  std::printf("  timing: one warm-up, then %d repetitions (median); 1 thread%s and %d threads\n",
+              opt.reps,
+              opt.pinCpu >= 0 ? (", pinned to CPU " + std::to_string(opt.pinCpu)).c_str() : "",
+              opt.threads);
+
+  std::vector<Bench::Result> results;
+
+  const std::vector<Vec3<double>> cube   = uniformCube(n);
+  const std::vector<Vec3<double>> sphere = sphereSurface(n);
+
+  runInput<float>("uniform-cube", cube, opt, results);
+  runInput<double>("uniform-cube", cube, opt, results);
+  runInput<float>("sphere-surface", sphere, opt, results);
+  runInput<double>("sphere-surface", sphere, opt, results);
+
+  Bench::report(results, opt.threads);
+
+  if (!opt.json.empty() && !Bench::write(opt.json, Benchmark, results)) {
+    std::fprintf(stderr, "could not write %s\n", opt.json.c_str());
+    return 1;
+  }
+
+  for (const auto& r : results) {
+    if (r.status() == "fail") {
+      std::printf("\nFAILED: answers that disagree with the brute force (see the table)\n");
+      return 2;
+    }
+  }
 
   return 0;
 }

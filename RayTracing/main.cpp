@@ -39,6 +39,7 @@
 #include <thread>
 #include <vector>
 
+#include "../Common/Bench.hpp"
 #include "Common.hpp"
 
 namespace {
@@ -59,63 +60,69 @@ struct Options
   std::size_t sample  = 10000; // brute-force rays per ray kind
   int         threads = 0;     // 0 = std::thread::hardware_concurrency()
   int         pinCpu  = -1;    // pin single-thread runs to this CPU (-1: no pinning)
+  std::string json;            // write the results here
+  bool        quick   = false; // a 640x360 frame and 2,000 brute-force rays: checks, measures nothing
   std::string configs = "eb4,eb8,BVH,BVH4_CPU,BVH8_CPU";
 };
 
 void
 usage()
 {
-  std::printf(
-    "usage: RayTracing.ex [--scene file] [--warn] [--camera outside|inside] [--width W] [--height H]\n"
-    "                  [--random N] [--reps R] [--sample S] [--threads N] [--pin-cpu C]\n"
-    "                  [--configs eb4,eb8,BVH,BVH4_CPU,BVH8_CPU] (eb4:G, eb8:G: leaves of at most G groups)\n");
+  std::printf("usage: RayTracing [--scene file] [--warn] [--camera outside|inside] [--width W] [--height H]\n"
+              "                  [--random N] [--sample S] [--configs eb4,eb8,BVH,BVH4_CPU,BVH8_CPU] [options]\n"
+              "  eb4:G, eb8:G in --configs: EBGeometry leaves of at most G groups of W triangles\n%s",
+              Bench::commonUsage());
 }
 
 Options
 parse(int argc, char** argv)
 {
-  Options o;
+  const Bench::Options common = Bench::parse(argc, argv);
 
-  for (int i = 1; i < argc; i++) {
-    const std::string a    = argv[i];
-    auto              next = [&]() -> std::string {
-      if (i + 1 >= argc) {
+  Options o;
+  o.reps    = common.reps;
+  o.threads = common.threads;
+  o.pinCpu  = common.pinCpu;
+  o.json    = common.json;
+  o.quick   = common.quick;
+
+  if (o.quick) {
+    o.width  = 640;
+    o.height = 360;
+    o.sample = 2000;
+  }
+
+  const auto& a = common.rest;
+
+  for (std::size_t i = 0; i < a.size(); i++) {
+    auto next = [&]() -> std::string {
+      if (i + 1 >= a.size()) {
         usage();
         std::exit(1);
       }
-      return argv[++i];
+      return a[++i];
     };
 
-    if (a == "--scene")
+    if (a[i] == "--scene")
       o.scene = next();
-    else if (a == "--warn")
+    else if (a[i] == "--warn")
       o.warn = true;
-    else if (a == "--camera")
+    else if (a[i] == "--camera")
       o.camera = next();
-    else if (a == "--width")
+    else if (a[i] == "--width")
       o.width = std::stoi(next());
-    else if (a == "--height")
+    else if (a[i] == "--height")
       o.height = std::stoi(next());
-    else if (a == "--random")
+    else if (a[i] == "--random")
       o.random = std::stoul(next());
-    else if (a == "--reps")
-      o.reps = std::stoi(next());
-    else if (a == "--sample")
+    else if (a[i] == "--sample")
       o.sample = std::stoul(next());
-    else if (a == "--threads")
-      o.threads = std::stoi(next());
-    else if (a == "--pin-cpu")
-      o.pinCpu = std::stoi(next());
-    else if (a == "--configs")
+    else if (a[i] == "--configs")
       o.configs = next();
     else {
       usage();
-      std::exit(a == "--help" ? 0 : 1);
+      std::exit(a[i] == "--help" ? 0 : 1);
     }
-  }
-
-  if (o.threads <= 0) {
-    o.threads = int(std::thread::hardware_concurrency());
   }
 
   return o;
@@ -715,6 +722,34 @@ tallyString(const Tally& t, std::size_t n)
   return os.str();
 }
 
+// A tally as one check in the results: ties and rounding of the same crossing are agreement; every
+// other class is a mismatch, explained unless it is Other.
+Bench::Check
+toCheck(const Tally& a_t, const std::string& a_reference)
+{
+  Bench::Check c;
+  c.reference = a_reference;
+
+  for (const auto& [k, n] : a_t) {
+    c.checked += n;
+
+    if (k == Kind::Agree || k == Kind::Tie || k == Kind::Rounding) {
+      continue;
+    }
+
+    c.mismatches += n;
+
+    if (k == Kind::Other) {
+      c.unexplained += n;
+    }
+    else {
+      c.explained[kindName(k)] += n;
+    }
+  }
+
+  return c;
+}
+
 std::size_t
 countFileTriangles(const std::string& a_file)
 {
@@ -874,6 +909,10 @@ main(int argc, char** argv)
   };
   std::vector<Row> rows;
 
+  std::vector<Bench::Result> results;
+  std::string                sceneName = opt.scene.substr(opt.scene.find_last_of("/\\") + 1);
+  sceneName                            = sceneName.substr(0, sceneName.find_last_of('.'));
+
   std::vector<std::size_t> order(accels.size());
   for (std::size_t i = 0; i < order.size(); i++) {
     order[i] = i;
@@ -902,6 +941,25 @@ main(int argc, char** argv)
 
     for (int k = 0; k < 2; k++) {
       std::vector<Hit> hits;
+
+      Bench::Result res;
+      res.benchmark     = "closest-hit";
+      res.input         = sceneName;
+      res.inputSize     = scene.size();
+      res.seed          = k == 0 ? 0 : 20261120ull;
+      res.query         = std::string("closest-hit-") + sets[k].name;
+      res.precision     = "float";
+      res.unit          = "rays";
+      res.queries       = sets[k].rays->size();
+      res.contender     = a.contender();
+      res.configuration = a.configuration();
+      res.params        = a.params();
+      res.baseline      = a.baseline();
+      res.builds.push_back({1, Bench::Stats{row.build1.median, row.build1.min, row.build1.max}});
+
+      if (row.threadedBuild) {
+        res.builds.push_back({opt.threads, Bench::Stats{row.buildN.median, row.buildN.min, row.buildN.max}});
+      }
 
       pin(opt.pinCpu);
       row.rate[k][0] = timeTrace(a, *sets[k].rays, hits, 1, opt.reps);
@@ -940,6 +998,7 @@ main(int argc, char** argv)
           }
         }
         std::printf("             vs tinybvh BVH, every ray: %s\n", tallyString(t, hits.size()).c_str());
+        res.checks.push_back(toCheck(t, "tinybvh BVH"));
       }
 
       Tally tb;
@@ -947,6 +1006,13 @@ main(int argc, char** argv)
         tb[classify(scene, (*sets[k].rays)[sampleIdx[k][i]], hits[sampleIdx[k][i]], brute[k][i], tol)]++;
       }
       std::printf("             vs brute force, sample:    %s\n", tallyString(tb, sampleIdx[k].size()).c_str());
+      res.checks.insert(res.checks.begin(), toCheck(tb, "brute-force"));
+
+      const double M = 1.0e6; // the table's rates are Mrays/s; the results' are rays/s
+      res.rates.push_back({1, Bench::Stats{M * row.rate[k][0].median, M * row.rate[k][0].min, M * row.rate[k][0].max}});
+      res.rates.push_back(
+        {opt.threads, Bench::Stats{M * row.rate[k][1].median, M * row.rate[k][1].min, M * row.rate[k][1].max}});
+      results.push_back(res);
     }
 
     rows.push_back(row);
@@ -988,6 +1054,13 @@ main(int argc, char** argv)
                 r.rate[0][1].median,
                 r.rate[1][0].median,
                 r.rate[1][1].median);
+  }
+
+  Bench::report(results, opt.threads);
+
+  if (!opt.json.empty() && !Bench::write(opt.json, "closest-hit", results)) {
+    std::fprintf(stderr, "could not write %s\n", opt.json.c_str());
+    return 1;
   }
 
   if (g_unexplained > 0) {

@@ -5,8 +5,9 @@ Reproducible micro-benchmarks that put [EBGeometry](https://github.com/EBGeometr
 queries next to other open-source libraries on tasks they have in common, so a reader can see how
 the tradeoffs play out and re-run the measurements on their own hardware. The point is the
 methodology and the cross-checks, not a scoreboard — numbers vary widely across machines, compilers,
-and ISAs, so the tables in each folder's `README.md` are illustrative single-machine snapshots
-rather than definitive results.
+and ISAs, so each result records the machine and the build it was measured on, and a comparison is made
+between libraries on the same machine. Anyone can run the suite and contribute their results (see
+"Contributing results" below).
 
 This is a standalone companion repository, not part of the main EBGeometry repository: the
 comparison libraries below have their own build systems, release cadences, and licenses, so they
@@ -14,7 +15,7 @@ are kept out of EBGeometry's own history and CI. Every benchmark result is cross
 brute-force / independent baseline, so a wrong answer shows up as a mismatch — correctness is the
 part that transfers across machines even when the timings do not.
 
-* [`NearestNeighbor/`](NearestNeighbor/README.md) — all-nearest-neighbor on a point cloud:
+* [`NearestNeighbor/`](NearestNeighbor/README.md) — every point's 1 and 8 nearest neighbors in a point cloud:
   EBGeometry's `PointCloudBVH`/`PointCloudHashGrid` vs
   [nanoflann](https://github.com/jlblancoc/nanoflann),
   [picoflann](https://github.com/rmsalinas/picoflann), and
@@ -48,13 +49,42 @@ machine it runs on (`-march=native`; `-DBENCHMARKS_NATIVE=OFF` turns that off):
 ```bash
 cmake -S . -B build
 cmake --build build --parallel
-build/bin/NearestNeighbor
-build/bin/MeshSDF
-build/bin/RayTracing
 ```
 
 A benchmark whose comparison library is not checked out is skipped, with a message. Each folder's
 `README.md` says what it measures and which submodules it needs.
+
+Running
+-------
+
+```bash
+python3 bench.py run --quick     # about a minute: checks that everything builds, runs and agrees
+python3 bench.py run             # the full suite, about 15 minutes on a desktop
+python3 bench.py report build/results/<file>.json
+```
+
+`run` runs every benchmark (each also runs on its own: `build/bin/<Name> --help`), prints a table per task,
+and writes one results file in `build/results/`: the results, and what is needed to compare them (the
+machine, the build, the libraries' versions; see [`Docs/ResultsFormat.md`](Docs/ResultsFormat.md)). For each
+task the table shows every library's throughput on one thread and on every thread, and its ratio to
+EBGeometry's default configuration (the baseline, marked `*`), with whether its answers agreed with the
+reference. Close other programs first: the run records the machine's load, and a busy machine measures
+slower and noisier. `--pin-cpu C` pins the single-thread runs to one CPU (on a hybrid CPU, a performance
+core).
+
+Contributing results
+--------------------
+
+```bash
+python3 bench.py submit build/results/<file>.json        # copies it into results/<suite version>/
+python3 bench.py submit build/results/<file>.json --pr   # and opens the pull request from your fork (gh)
+```
+
+A full run, from a checkout without changes, whose answers all agree, can be contributed: by a pull request
+that adds its file under `results/`. CI checks the file (`python3 bench.py validate`). The results, the
+description of the machine and, if you choose, your GitHub account are published on the benchmark site;
+nothing names you or your computer otherwise (no hostname, username or paths). `--github ''` leaves the
+account out. To have results removed, open an issue or a pull request that deletes the file.
 
 Keeping EBGeometry up to date
 ------------------------------
@@ -69,11 +99,10 @@ in the Actions tab), and the benchmarks are ported by hand.
 CI
 --
 
-`.github/workflows/CI.yml` fetches every submodule, compiles each benchmark, and runs it (unlike
-EBGeometry's own CI, which only compiles these as an external smoke test). A run failure here means
-a benchmark stopped building, crashed, or found answers that disagree, against the pinned EBGeometry
-release — not a performance
-regression; read the job log for the printed cross-check output if you want the numbers.
+`.github/workflows/CI.yml` fetches every submodule, builds every benchmark and runs it in quick mode, and
+checks every file under `results/`. A failure means a benchmark stopped building, crashed, or found answers
+that disagree, against the pinned EBGeometry release, or that a results file cannot be accepted; the
+timings of a shared runner are not results.
 
 License
 -------
