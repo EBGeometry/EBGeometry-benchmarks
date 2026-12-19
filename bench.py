@@ -560,7 +560,8 @@ def cmd_submit(args):
     rel = os.path.relpath(target, ROOT)
     who = f"under the GitHub account {github}" if github else "without a name"
     print(f"Copied to {rel}, {who}.")
-    print("The results, your machine's description and that name will be published on the benchmark site.")
+    print("The results, your machine's description and that name will be published on the benchmark site,")
+    print("under CC-BY-4.0 (anyone may reuse them, naming where they come from).")
 
     if not args.pr:
         print("\nTo contribute it, open a pull request from your fork that adds this file, for example:")

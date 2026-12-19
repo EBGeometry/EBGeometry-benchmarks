@@ -85,6 +85,8 @@ that adds its file under `results/`. CI checks the file (`python3 bench.py valid
 description of the machine and, if you choose, your GitHub account are published on the benchmark site;
 nothing names you or your computer otherwise (no hostname, username or paths). `--github ''` leaves the
 account out. To have results removed, open an issue or a pull request that deletes the file.
+Contributed results are published under [CC-BY-4.0](LICENSES/CC-BY-4.0.txt): anyone may reuse them, naming
+where they come from.
 
 Keeping EBGeometry up to date
 ------------------------------
@@ -107,5 +109,6 @@ timings of a shared runner are not results.
 License
 -------
 
-GPL-3.0-or-later, matching EBGeometry; see `LICENSE`. The comparison libraries under `Submodules/`
+GPL-3.0-or-later, matching EBGeometry; see `LICENSE`. The contributed results under `results/` are CC-BY-4.0
+(`LICENSES/CC-BY-4.0.txt`). The comparison libraries under `Submodules/`
 carry their own licenses.
