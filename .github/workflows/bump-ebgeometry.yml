@@ -9,9 +9,10 @@ name: Bump EBGeometry
 # pull requests whose CI passes). A release the benchmarks no longer build against is never proposed: the run
 # fails instead, visible in the Actions tab, and the benchmarks are ported by hand.
 #
-# A pull request opened with the workflow's own token does not start CI by itself, so this starts CI.yml on
-# the new branch (workflow_dispatch is the exception GitHub allows); its CI-passed check lands on the pull
-# request's head. Opening pull requests needs the repository setting that lets GitHub Actions create them.
+# A pull request opened with the workflow's own token does not start CI by itself, and a run started by hand
+# (workflow_dispatch) does not count as the pull request's CI-passed check. So the pull request asks the
+# maintainer to close and reopen it, which starts CI as for any pull request. Opening pull requests needs the
+# repository setting that lets GitHub Actions create them.
 
 on:
   schedule:
@@ -59,7 +60,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.check.outputs.latest }}
@@ -84,5 +84,4 @@ jobs:
           git push --force origin "$branch"
           gh pr create --base main --head "$branch" --label "CI & testing" \
             --title "Submodules: EBGeometry $VERSION" \
-            --body "EBGeometry $VERSION is out, and every benchmark builds and agrees against it (checked by this workflow's validate job). This pins it. Merge it once CI passes."
-          gh workflow run CI.yml --ref "$branch"
+            --body "EBGeometry $VERSION is out, and every benchmark builds and agrees against it (checked by this workflow's validate job). This pins it. A pull request opened by a workflow does not start CI: close and reopen it to start CI, and merge it once CI-passed is green."

@@ -90,7 +90,8 @@ Versions
 --------
 
 The benchmarks measure EBGeometry's releases only. A daily workflow opens a pull request when a new release is out
-and the benchmarks build and agree against it; the maintainer merges it.
+and the benchmarks build and agree against it; the maintainer closes and reopens it to start CI (a pull request
+opened by a workflow does not start CI by itself), and merges it once CI passes.
 
 License
 -------
