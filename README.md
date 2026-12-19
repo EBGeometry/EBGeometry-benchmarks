@@ -1,6 +1,9 @@
 EBGeometry-benchmarks
 ======================
 
+**The results: https://ebgeometry.github.io/EBGeometry-benchmarks/** · EBGeometry:
+[documentation](https://ebgeometry.github.io/EBGeometry/), [repository](https://github.com/EBGeometry/EBGeometry)
+
 Reproducible micro-benchmarks that put [EBGeometry](https://github.com/EBGeometry/EBGeometry)'s geometry
 queries next to other open-source libraries on tasks they have in common, so a reader can see how
 the tradeoffs play out and re-run the measurements on their own hardware. The point is the
@@ -88,6 +91,25 @@ account out. To have results removed, open an issue or a pull request that delet
 Contributed results are published under [CC-BY-4.0](LICENSES/CC-BY-4.0.txt): anyone may reuse them, naming
 where they come from.
 
+The site
+--------
+
+The results are published at https://ebgeometry.github.io/EBGeometry-benchmarks/, generated from
+`results/` by `.github/workflows/site.yml` on every push to `main`. It is a Sphinx site (`Site/`) with
+EBGeometry's theme; the charts and tables are drawn in the browser from the data `Site/generate.py` writes. To
+build it locally, with your own results shown beside the contributed ones:
+
+```bash
+python3 -m pip install -r Site/requirements.txt
+BENCH_EXTRA_RESULTS=build/results/<file>.json sphinx-build -E Site Site/_build/html
+```
+
+Contributing a benchmark
+------------------------
+
+New benchmarks are welcome: another query, another kind of input, or another library on a task already here.
+Start with an issue that describes the comparison; `CONTRIBUTING.md` lists what a benchmark needs and every step.
+
 Keeping EBGeometry up to date
 ------------------------------
 
@@ -105,6 +127,15 @@ CI
 checks every file under `results/`. A failure means a benchmark stopped building, crashed, or found answers
 that disagree, against the pinned EBGeometry release, or that a results file cannot be accepted; the
 timings of a shared runner are not results.
+
+Thank you
+---------
+
+Every library compared here is excellent work, shared freely by its authors: nanoflann (Jose Luis Blanco-Claraco,
+from FLANN by Marius Muja and David G. Lowe), picoflann (rmsalinas), kd3 (KaruroChori), fcpw (Rohan Sawhney),
+TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen) and tinybvh (Jacco Bikker). They are here
+because they are among the best at what they do. Their maintainers are welcome to correct how each is configured
+or described: open an issue or a pull request.
 
 License
 -------

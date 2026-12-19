@@ -41,12 +41,34 @@ jobs:
             python3 bench.py validate $files
           fi
 
+  Site:
+    name: Build the site (warnings as errors)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: |
+          python3 -m pip install -r Site/requirements.txt
+          sphinx-build -W -E Site Site/_build/html
+
+      - name: Keep the site, to look at how a pull request shows
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: Site/_build/html
+
   CI-passed:
     # The single required status check. It runs even when a dependency fails or is canceled (a plain `needs` would
     # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
     # succeeded.
     if: always()
-    needs: [Lint, Benchmark, Results]
+    needs: [Lint, Benchmark, Results, Site]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every dependency to have succeeded

@@ -1,0 +1,133 @@
+EBGeometry benchmarks
+=====================
+
+`EBGeometry <https://ebgeometry.github.io/EBGeometry/>`__ answers geometric questions (the distance to a
+solid, which side of it a point is on, where a ray first hits it, the nearest points of a cloud) about any solid
+that can be described: meshes, point clouds, analytic shapes and their combinations, with the same code on
+CPUs and GPUs. This site measures it against other open-source libraries on the questions they share, on
+many machines: anyone can run the suite on their own computer and contribute the results.
+
+Every comparison is made on one machine, in one run: how fast each library answers the same queries on the
+same input, relative to EBGeometry's default configuration. Every answer is checked against a reference, so
+that speed is only compared between libraries that computed the same thing.
+
+.. raw:: html
+
+   <div class="bench-grid"></div>
+
+What each library covers
+------------------------
+
+The comparisons can only measure what two libraries have in common. Most of the libraries here are
+specialists, built for one kind of query on one kind of geometry; EBGeometry covers them together, and
+combinations no specialist answers, such as the distance to a mesh with analytic shapes cut from it. The
+table lists what each library's documentation describes (*Mesh sign*: inside or outside; *CSG*: analytic
+shapes and their combinations); a blank means it does not list it. All of them are header-only, except
+fcpw, which needs Eigen.
+
+.. list-table::
+   :header-rows: 1
+   :stub-columns: 1
+   :class: bench-capabilities
+
+   * -
+     - Points
+     - Mesh distance
+     - Mesh sign
+     - Mesh rays
+     - CSG
+     - GPU
+   * - EBGeometry
+     - ✓
+     - ✓
+     - ✓
+     - ✓
+     - ✓ (+ rays)
+     - CUDA, HIP
+   * - nanoflann
+     - ✓
+     -
+     -
+     -
+     -
+     -
+   * - picoflann
+     - ✓
+     -
+     -
+     -
+     -
+     -
+   * - kd3
+     - ✓
+     -
+     -
+     -
+     -
+     -
+   * - fcpw
+     -
+     - ✓ (+ 2D)
+     -
+     - ✓
+     - meshes
+     - Slang
+   * - TriangleMeshDistance
+     -
+     - ✓
+     - ✓
+     -
+     -
+     -
+   * - tinybvh
+     -
+     -
+     -
+     - ✓
+     -
+     - ✓
+
+Thank you
+---------
+
+Every library on this site is excellent work, shared freely by people who put years into it. We compare with
+them because they are among the best at what they do: each is a reference point that keeps EBGeometry honest, and
+several taught us how a query can be done well. Where one of them is faster, that is worth knowing, and where
+EBGeometry keeps up, it is because the bar they set is high. If you need what one of them does, use it, and thank
+its authors.
+
+* `nanoflann <https://github.com/jlblancoc/nanoflann>`__, by Jose Luis Blanco-Claraco, from FLANN by Marius Muja
+  and David G. Lowe: a k-d tree widely used in robotics and point-cloud processing.
+* `picoflann <https://github.com/rmsalinas/picoflann>`__, by `rmsalinas <https://github.com/rmsalinas>`__: a k-d
+  tree in one small header.
+* `kd3 <https://github.com/KaruroChori/kd3>`__, by `KaruroChori <https://github.com/KaruroChori>`__: a k-d tree
+  laid out for SIMD from the start.
+* `fcpw <https://github.com/rohan-sawhney/fcpw>`__, by Rohan Sawhney: fast closest points and rays, on CPUs and
+  GPUs, built for walk-on-spheres solvers that need these queries many times over.
+* `TriangleMeshDistance <https://github.com/InteractiveComputerGraphics/TriangleMeshDistance>`__, by José Antonio
+  Fernández Fernández (Interactive Computer Graphics, RWTH Aachen): the signed distance to a mesh, done carefully
+  and simply.
+* `tinybvh <https://github.com/jbikker/tinybvh>`__, by Jacco Bikker: state-of-the-art BVHs for ray tracing, on CPUs
+  and GPUs, with a teacher's care for clarity.
+
+The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
+pull request.
+
+.. toctree::
+   :caption: About
+   :maxdepth: 1
+   :hidden:
+
+   about/comparisons
+   about/run
+   about/contribute
+
+.. toctree::
+   :caption: Results
+   :maxdepth: 1
+   :hidden:
+
+   comparisons/index
+   libraries/index
+   machines/index
+   data
