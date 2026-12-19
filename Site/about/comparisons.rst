@@ -40,6 +40,13 @@ mark the median over the machines.
 **Precision groups.** Some libraries work in one precision only (fcpw in float, TriangleMeshDistance in
 double): EBGeometry runs in both, and each library is compared with EBGeometry in its own precision.
 
+**GPUs.** The libraries are compared on the CPU only. On a CPU every library runs on the same cores, through the same
+compiler and flags, so a ratio measures the library. On a GPU each would run through its own runtime and compiler
+(CUDA, OpenCL, OptiX, Slang), some on hardware the others cannot use (ray-tracing cores), and a ratio would measure
+those as much as the library. So no library is compared with another on a GPU. EBGeometry's GPU runs are measured
+against itself instead: the same query, with the same code, on every thread of the CPU and on the GPU of the same
+machine.
+
 **What a comparison does not show.** A benchmark measures the one task two libraries share. EBGeometry also
 computes things the others do not (a signed distance where the comparison uses the unsigned one, the hit point
 and normal of a ray), which its time includes; each comparison page says where.
