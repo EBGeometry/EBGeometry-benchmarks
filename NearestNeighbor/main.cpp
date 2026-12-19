@@ -36,6 +36,8 @@
 #include <vector>
 
 #include <EBGeometry.hpp>
+#include <Source/EBGeometry_Random.hpp>
+#include <Source/EBGeometry_SimpleTimer.hpp>
 
 #include <kd3/kd3.hpp>
 
@@ -131,8 +133,7 @@ bruteForceNN2(std::size_t a_self, const std::vector<Vec3>& a_pos)
 void
 runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
 {
-  const std::size_t              n = a_positions.size();
-  const std::vector<std::size_t> meta(n);
+  const std::size_t n = a_positions.size();
 
   EBGeometry::SimpleTimer timer;
 
@@ -174,8 +175,10 @@ runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
 
   // ── EBGeometry PointCloudBVH (batched all-NN) ──
   {
+    // The BVH's arrays live in the pool, which must outlive it.
+    EBGeometry::Pool pool(EBGeometry::hostMemoryResource());
     timer.start();
-    const EBGeometry::PointCloudBVH<T, std::size_t> bvh(a_positions, meta);
+    const EBGeometry::PointCloudBVH<T> bvh(pool, a_positions);
     timer.stop();
     const double buildMs = 1.0e3 * timer.seconds();
 
@@ -193,8 +196,9 @@ runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
 
   // ── EBGeometry PointCloudHashGrid (batched all-NN, uniform grid) ──
   {
+    EBGeometry::Pool pool(EBGeometry::hostMemoryResource());
     timer.start();
-    const EBGeometry::PointCloudHashGrid<T, std::size_t> grid(a_positions, meta);
+    const auto grid = EBGeometry::PointCloudHashGrid<T>::build(pool, a_positions);
     timer.stop();
     const double buildMs = 1.0e3 * timer.seconds();
 

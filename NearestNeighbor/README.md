@@ -19,12 +19,11 @@ Building
 Requires the `picoflann`, `nanoflann`, and `kd3` submodules:
 
 ```bash
-git submodule update --init ../Submodules/picoflann ../Submodules/nanoflann ../Submodules/kd3
-make && ./NearestNeighbor.ex
+git -C .. submodule update --init Submodules/picoflann Submodules/nanoflann Submodules/kd3
 ```
 
-`EBGEOMETRY_HOME` defaults to `../Submodules/EBGeometry`; override it (`make EBGEOMETRY_HOME=...`)
-to build against a different EBGeometry checkout.
+It is built with the others from the repository's top level (see the top-level `README.md`) and runs as
+`build/bin/NearestNeighbor`.
 
 Every result is cross-checked against a brute-force baseline so a wrong answer shows up as a
 mismatch — correctness is the part that transfers across machines even when the timings do not.
