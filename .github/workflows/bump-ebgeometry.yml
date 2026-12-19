@@ -5,8 +5,13 @@ name: Bump EBGeometry
 #
 # Once a day, this looks for a release tag newer than the pinned one. If there is one, the benchmarks are
 # built and run against it first (build-and-run.yml, the same job as CI.yml), and only if that succeeds is
-# the submodule moved to it and committed. A release the benchmarks no longer build against is never
-# pinned: the run fails instead, visible in the Actions tab, and the benchmarks are ported by hand.
+# a pull request opened that pins it; the maintainer merges it (main is protected: it changes only through
+# pull requests whose CI passes). A release the benchmarks no longer build against is never proposed: the run
+# fails instead, visible in the Actions tab, and the benchmarks are ported by hand.
+#
+# A pull request opened with the workflow's own token does not start CI by itself, so this starts CI.yml on
+# the new branch (workflow_dispatch is the exception GitHub allows); its CI-passed check lands on the pull
+# request's head. Opening pull requests needs the repository setting that lets GitHub Actions create them.
 
 on:
   schedule:
@@ -14,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
@@ -48,19 +53,36 @@ jobs:
     with:
       ebgeometry-version: ${{ needs.check.outputs.latest }}
 
-  commit:
+  propose:
     needs: [check, validate]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Pin the new release
+      - name: Open a pull request that pins the new release, unless one is open
         run: |
+          branch="bump-ebgeometry-$VERSION"
+          if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -qv '^0$'; then
+            echo "A pull request for $VERSION is already open."
+            exit 0
+          fi
           git submodule update --init --depth 1 Submodules/EBGeometry
-          git -C Submodules/EBGeometry fetch --depth 1 origin tag ${{ needs.check.outputs.latest }}
-          git -C Submodules/EBGeometry checkout ${{ needs.check.outputs.latest }}
-          git add Submodules/EBGeometry
+          git -C Submodules/EBGeometry fetch --depth 1 origin tag "$VERSION"
+          git -C Submodules/EBGeometry checkout "$VERSION"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "Submodules: EBGeometry ${{ needs.check.outputs.latest }}"
-          git push
+          git checkout -b "$branch"
+          git add Submodules/EBGeometry
+          git commit -m "Submodules: EBGeometry $VERSION"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" --label "CI & testing" \
+            --title "Submodules: EBGeometry $VERSION" \
+            --body "EBGeometry $VERSION is out, and every benchmark builds and agrees against it (checked by this workflow's validate job). This pins it. Merge it once CI passes."
+          gh workflow run CI.yml --ref "$branch"

@@ -48,7 +48,7 @@ public:
   void
   build(const bool a_threaded) override
   {
-    m_bvh = std::make_unique<Layout>();
+    m_bvh                           = std::make_unique<Layout>();
     m_bvh->settings.enableThreading = a_threaded;
     m_bvh->Build(m_vertices.data(), static_cast<uint32_t>(m_vertices.size() / 3));
   }

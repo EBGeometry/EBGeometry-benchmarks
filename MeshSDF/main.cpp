@@ -49,9 +49,9 @@ using SDF               = EBGeometry::TriMeshSDF<T, K, W>;
 int
 main(int argc, char** argv)
 {
-  const std::string     objFile    = (argc > 1) ? argv[1] : BENCHMARK_MODELS_DIR "/armadillo.obj";
-  constexpr std::size_t numQueries = 100000;
-  constexpr std::size_t sampleSize = 500;
+  const std::string     objFile       = (argc > 1) ? argv[1] : BENCHMARK_MODELS_DIR "/armadillo.obj";
+  constexpr std::size_t numQueries    = 100000;
+  constexpr std::size_t sampleSize    = 500;
   constexpr std::size_t maxLeafGroups = 4;
 
   // Parse the mesh once -- shared preamble, not part of either library's timed build.

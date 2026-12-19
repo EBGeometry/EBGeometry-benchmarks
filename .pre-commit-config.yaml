@@ -1,0 +1,24 @@
+# The checks every commit gets: formatting (the same clang-format and style as EBGeometry), licensing (REUSE) and
+# spelling. pre-commit.ci runs them on every pull request, and CI's Lint job runs them too. Locally: pip install
+# pre-commit && pre-commit install, or pre-commit run --all-files.
+repos:
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v21.1.8
+    hooks:
+      - id: clang-format
+        name: Format source files (clang-format)
+        types_or: [c++, c]
+        exclude: ^Submodules/
+
+  - repo: https://github.com/fsfe/reuse-tool
+    rev: v6.1.0
+    hooks:
+      - id: reuse
+
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.2.6
+    hooks:
+      - id: codespell
+        exclude: ^(Submodules|results|LICENSES)/
+        args:
+          - "--skip=*.json,*.svg"

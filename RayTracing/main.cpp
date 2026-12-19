@@ -50,24 +50,25 @@ namespace {
 struct Options
 {
   std::string scene   = BENCHMARK_MODELS_DIR "/armadillo.obj"; // the CI default
-  bool        warn    = false;      // load with OnDefect::Warn (meshes that are not closed manifolds)
-  std::string camera  = "outside";  // outside: orbit view of the whole scene; inside: interior view
+  bool        warn    = false;     // load with OnDefect::Warn (meshes that are not closed manifolds)
+  std::string camera  = "outside"; // outside: orbit view of the whole scene; inside: interior view
   int         width   = 1920;
   int         height  = 1080;
-  std::size_t random  = 0;          // incoherent rays; 0 = as many as camera rays
-  int         reps    = 5;          // timed repetitions after one warm-up
-  std::size_t sample  = 10000;      // brute-force rays per ray kind
-  int         threads = 0;          // 0 = std::thread::hardware_concurrency()
-  int         pinCpu  = -1;         // pin single-thread runs to this CPU (-1: no pinning)
+  std::size_t random  = 0;     // incoherent rays; 0 = as many as camera rays
+  int         reps    = 5;     // timed repetitions after one warm-up
+  std::size_t sample  = 10000; // brute-force rays per ray kind
+  int         threads = 0;     // 0 = std::thread::hardware_concurrency()
+  int         pinCpu  = -1;    // pin single-thread runs to this CPU (-1: no pinning)
   std::string configs = "eb4,eb8,BVH,BVH4_CPU,BVH8_CPU";
 };
 
 void
 usage()
 {
-  std::printf("usage: RayTracing.ex [--scene file] [--warn] [--camera outside|inside] [--width W] [--height H]\n"
-              "                  [--random N] [--reps R] [--sample S] [--threads N] [--pin-cpu C]\n"
-              "                  [--configs eb4,eb8,BVH,BVH4_CPU,BVH8_CPU] (eb4:G, eb8:G: leaves of at most G groups)\n");
+  std::printf(
+    "usage: RayTracing.ex [--scene file] [--warn] [--camera outside|inside] [--width W] [--height H]\n"
+    "                  [--random N] [--reps R] [--sample S] [--threads N] [--pin-cpu C]\n"
+    "                  [--configs eb4,eb8,BVH,BVH4_CPU,BVH8_CPU] (eb4:G, eb8:G: leaves of at most G groups)\n");
 }
 
 Options
@@ -85,17 +86,28 @@ parse(int argc, char** argv)
       return argv[++i];
     };
 
-    if (a == "--scene") o.scene = next();
-    else if (a == "--warn") o.warn = true;
-    else if (a == "--camera") o.camera = next();
-    else if (a == "--width") o.width = std::stoi(next());
-    else if (a == "--height") o.height = std::stoi(next());
-    else if (a == "--random") o.random = std::stoul(next());
-    else if (a == "--reps") o.reps = std::stoi(next());
-    else if (a == "--sample") o.sample = std::stoul(next());
-    else if (a == "--threads") o.threads = std::stoi(next());
-    else if (a == "--pin-cpu") o.pinCpu = std::stoi(next());
-    else if (a == "--configs") o.configs = next();
+    if (a == "--scene")
+      o.scene = next();
+    else if (a == "--warn")
+      o.warn = true;
+    else if (a == "--camera")
+      o.camera = next();
+    else if (a == "--width")
+      o.width = std::stoi(next());
+    else if (a == "--height")
+      o.height = std::stoi(next());
+    else if (a == "--random")
+      o.random = std::stoul(next());
+    else if (a == "--reps")
+      o.reps = std::stoi(next());
+    else if (a == "--sample")
+      o.sample = std::stoul(next());
+    else if (a == "--threads")
+      o.threads = std::stoi(next());
+    else if (a == "--pin-cpu")
+      o.pinCpu = std::stoi(next());
+    else if (a == "--configs")
+      o.configs = next();
     else {
       usage();
       std::exit(a == "--help" ? 0 : 1);
@@ -232,12 +244,12 @@ cameraRays(const Scene& s, const Options& o, std::string& a_description)
   double fovY;
 
   if (o.camera == "inside") {
-    const bool alongX = ext.x >= ext.z;
-    const V3   axis   = alongX ? V3{1, 0, 0} : V3{0, 0, 1};
-    const double len  = alongX ? ext.x : ext.z;
-    eye               = V3{c.x, lo.y + 0.25 * ext.y, c.z} - (0.35 * len) * axis;
-    target            = V3{c.x, lo.y + 0.35 * ext.y, c.z} + (0.35 * len) * axis;
-    fovY              = 60.0;
+    const bool   alongX = ext.x >= ext.z;
+    const V3     axis   = alongX ? V3{1, 0, 0} : V3{0, 0, 1};
+    const double len    = alongX ? ext.x : ext.z;
+    eye                 = V3{c.x, lo.y + 0.25 * ext.y, c.z} - (0.35 * len) * axis;
+    target              = V3{c.x, lo.y + 0.35 * ext.y, c.z} + (0.35 * len) * axis;
+    fovY                = 60.0;
   }
   else {
     const double r = 0.5 * std::sqrt(dot(ext, ext));
@@ -366,17 +378,19 @@ stats(std::vector<double> a_values)
 
 // Mrays/s of tracing a_rays, a warm-up run and then a_reps timed runs.
 Stats
-timeTrace(const Accel& a_accel, const std::vector<Ray3>& a_rays, std::vector<Hit>& a_hits, const int a_threads,
-          const int a_reps)
+timeTrace(const Accel&             a_accel,
+          const std::vector<Ray3>& a_rays,
+          std::vector<Hit>&        a_hits,
+          const int                a_threads,
+          const int                a_reps)
 {
   a_hits.resize(a_rays.size());
   std::vector<double> rates;
 
   for (int r = -1; r < a_reps; r++) {
     const double t0 = now();
-    parallelChunks(a_rays.size(), a_threads, [&](std::size_t b, std::size_t n) {
-      a_accel.trace(&a_rays[b], &a_hits[b], n);
-    });
+    parallelChunks(
+      a_rays.size(), a_threads, [&](std::size_t b, std::size_t n) { a_accel.trace(&a_rays[b], &a_hits[b], n); });
     const double t1 = now();
 
     if (r >= 0) {
@@ -454,11 +468,11 @@ struct PlaneHit
 PlaneHit
 planeHit(const Scene& s, const Ray3& r, const uint32_t a_tri)
 {
-  const V3 o{r.o[0], r.o[1], r.o[2]};
-  const V3 d{r.d[0], r.d[1], r.d[2]};
-  const V3 v0 = vertex(s, a_tri, 0), v1 = vertex(s, a_tri, 1), v2 = vertex(s, a_tri, 2);
-  const V3 e1 = v1 - v0, e2 = v2 - v0;
-  const V3 p   = cross(d, e2);
+  const V3     o{r.o[0], r.o[1], r.o[2]};
+  const V3     d{r.d[0], r.d[1], r.d[2]};
+  const V3     v0 = vertex(s, a_tri, 0), v1 = vertex(s, a_tri, 1), v2 = vertex(s, a_tri, 2);
+  const V3     e1 = v1 - v0, e2 = v2 - v0;
+  const V3     p   = cross(d, e2);
   const double det = dot(e1, p);
 
   if (det == 0.0) {
@@ -482,11 +496,11 @@ planeHit(const Scene& s, const Ray3& r, const uint32_t a_tri)
 
   // EBGeometry's widening, as TriangleRay::crossing() computes it: each barycentric coordinate times a
   // lower bound on twice the area (the largest component of e1 x e2) may be as low as -slack.
-  const V3     n     = cross(e1, e2);
-  const double a2lo  = std::max({std::abs(n.x), std::abs(n.y), std::abs(n.z)});
-  const double ulps  = 4.0 * double(std::numeric_limits<float>::epsilon());
-  const double delta = ulps * (std::abs(o.x) + std::abs(o.y) + std::abs(o.z) + std::abs(v0.x) + std::abs(v0.y) +
-                               std::abs(v0.z));
+  const V3     n    = cross(e1, e2);
+  const double a2lo = std::max({std::abs(n.x), std::abs(n.y), std::abs(n.z)});
+  const double ulps = 4.0 * double(std::numeric_limits<float>::epsilon());
+  const double delta =
+    ulps * (std::abs(o.x) + std::abs(o.y) + std::abs(o.z) + std::abs(v0.x) + std::abs(v0.y) + std::abs(v0.z));
   const double slack = ulps * a2lo + delta * (std::abs(e1.x) + std::abs(e1.y) + std::abs(e1.z) + std::abs(e2.x) +
                                               std::abs(e2.y) + std::abs(e2.z));
   const bool   inW   = u * a2lo + slack >= 0 && v * a2lo + slack >= 0 && w * a2lo + slack >= 0;
@@ -504,10 +518,10 @@ bruteForce(const Scene& s, const Ray3& r)
   uint32_t best  = UINT32_MAX;
 
   for (uint32_t i = 0; i < uint32_t(s.size()); i++) {
-    const V3     v0 = vertex(s, i, 0);
-    const V3     e1 = vertex(s, i, 1) - v0;
-    const V3     e2 = vertex(s, i, 2) - v0;
-    const V3     p  = cross(d, e2);
+    const V3     v0  = vertex(s, i, 0);
+    const V3     e1  = vertex(s, i, 1) - v0;
+    const V3     e2  = vertex(s, i, 2) - v0;
+    const V3     p   = cross(d, e2);
     const double det = dot(e1, p);
 
     if (det == 0.0) {
@@ -533,23 +547,23 @@ bruteForce(const Scene& s, const Ray3& r)
 // The classes of disagreement between two answers A and B for one ray (B is the reference).
 enum class Kind
 {
-  Agree,       // both miss, or both hit within the tolerance and name the same triangle
-  Tie,         // both hit within the tolerance, different triangles (an edge or vertex they share, or
-               // coincident triangles): not a mismatch
-  Rounding,    // both hit the same triangle, at distances that differ by more than the tolerance (float
-               // rounding of t, at a grazing angle): explained, not a mismatch
-  OnSurface,   // the ray starts on a triangle (t within the tolerance of 0): one counts the crossing at
-               // t = 0, the other does not (its t rounds below 0)
-  Widened,     // the nearer (or only) hit is outside its triangle by more than the graze distance, but
-               // inside EBGeometry's widened test, whose widening grows with the triangle's longest edges
-               // (sliver triangles)
-  Sliver,      // the nearer (or only) hit's triangle is thinner than the graze distance (nearly degenerate):
-               // float rounding decides whether it is crossed
-  GrazeExtra,  // one hits, the other misses, and the hit point is within the graze distance of the hit
-               // triangle's boundary
-  GrazeCrack,  // both hit beyond the tolerance, and the farther one passed within the graze distance
-               // of the nearer triangle's boundary (through an edge or vertex)
-  Other        // anything else: a real disagreement
+  Agree,      // both miss, or both hit within the tolerance and name the same triangle
+  Tie,        // both hit within the tolerance, different triangles (an edge or vertex they share, or
+              // coincident triangles): not a mismatch
+  Rounding,   // both hit the same triangle, at distances that differ by more than the tolerance (float
+              // rounding of t, at a grazing angle): explained, not a mismatch
+  OnSurface,  // the ray starts on a triangle (t within the tolerance of 0): one counts the crossing at
+              // t = 0, the other does not (its t rounds below 0)
+  Widened,    // the nearer (or only) hit is outside its triangle by more than the graze distance, but
+              // inside EBGeometry's widened test, whose widening grows with the triangle's longest edges
+              // (sliver triangles)
+  Sliver,     // the nearer (or only) hit's triangle is thinner than the graze distance (nearly degenerate):
+              // float rounding decides whether it is crossed
+  GrazeExtra, // one hits, the other misses, and the hit point is within the graze distance of the hit
+              // triangle's boundary
+  GrazeCrack, // both hit beyond the tolerance, and the farther one passed within the graze distance
+              // of the nearer triangle's boundary (through an edge or vertex)
+  Other       // anything else: a real disagreement
 };
 
 const char*
@@ -638,8 +652,14 @@ void
 explain(const Scene& s, const Ray3& r, const std::size_t a_index, const Hit& a, const Hit& b)
 {
   const Hit bf = bruteForce(s, r);
-  std::printf("             ray %zu: o (%.9g, %.9g, %.9g) d (%.9g, %.9g, %.9g)\n", a_index, r.o[0], r.o[1], r.o[2],
-              r.d[0], r.d[1], r.d[2]);
+  std::printf("             ray %zu: o (%.9g, %.9g, %.9g) d (%.9g, %.9g, %.9g)\n",
+              a_index,
+              r.o[0],
+              r.o[1],
+              r.o[2],
+              r.d[0],
+              r.d[1],
+              r.d[2]);
   const Hit*  hs[3]    = {&a, &b, &bf};
   const char* names[3] = {"this", "reference", "brute force"};
   for (int k = 0; k < 3; k++) {
@@ -648,8 +668,13 @@ explain(const Scene& s, const Ray3& r, const std::size_t a_index, const Hit& a, 
     }
     else {
       const PlaneHit h = planeHit(s, r, hs[k]->prim);
-      std::printf("               %-12s t %.9g prim %u (double: t %.9g, edge distance %.3g%s)\n", names[k],
-                  hs[k]->t, hs[k]->prim, h.t, h.edgeDistance, h.inWidened ? ", inside the widened test" : "");
+      std::printf("               %-12s t %.9g prim %u (double: t %.9g, edge distance %.3g%s)\n",
+                  names[k],
+                  hs[k]->t,
+                  hs[k]->prim,
+                  h.t,
+                  h.edgeDistance,
+                  h.inWidened ? ", inside the widened test" : "");
       for (int j = 0; j < 3; j++) {
         const V3 v = vertex(s, hs[k]->prim, j);
         std::printf("                 v%d (%.9g, %.9g, %.9g)\n", j, v.x, v.y, v.z);
@@ -759,8 +784,7 @@ main(int argc, char** argv)
     const double t0 = now();
     try {
       scene = loadScene(opt.scene, opt.warn);
-    }
-    catch (const std::exception& e) {
+    } catch (const std::exception& e) {
       std::printf("  EBGeometry could not read %s: %s\n", opt.scene.c_str(), e.what());
       return 1;
     }
@@ -787,8 +811,7 @@ main(int argc, char** argv)
   const std::vector<Ray3> camera = cameraRays(scene, opt, camDescription);
   const std::vector<Ray3> random = randomRays(scene, opt.random ? opt.random : camera.size(), 20261120ull);
   std::printf("  Coherent rays:   %zu, %s\n", camera.size(), camDescription.c_str());
-  std::printf("  Incoherent rays: %zu, origins uniform in the box, directions uniform, seed 20261120\n",
-              random.size());
+  std::printf("  Incoherent rays: %zu, origins uniform in the box, directions uniform, seed 20261120\n", random.size());
   std::printf("  Timing: one warm-up, then %d repetitions; median [min, max]\n\n", opt.reps);
 
   const Tolerances tol{1.0e-5 * diag, 1.0e-5 * diag};
@@ -835,7 +858,8 @@ main(int argc, char** argv)
       const int groups = c.size() > 4 ? std::stoi(c.substr(4)) : 0;
       accels.push_back(makeEBGeometry(scene, c[2] == '4' ? 4 : 0, groups));
     }
-    else accels.push_back(makeTinyBVH(scene, c));
+    else
+      accels.push_back(makeTinyBVH(scene, c));
   }
 
   // The plain tinybvh BVH's answers are the per-ray reference; computed first if it is listed.
@@ -884,7 +908,7 @@ main(int argc, char** argv)
       pin(-1);
       const Checksum c1 = checksum(hits);
 
-      row.rate[k][1] = timeTrace(a, *sets[k].rays, hits, opt.threads, opt.reps);
+      row.rate[k][1]    = timeTrace(a, *sets[k].rays, hits, opt.threads, opt.reps);
       const Checksum cN = checksum(hits);
 
       std::printf("  %-10s 1 thread: %8.2f Mrays/s [%.2f, %.2f]   %d threads: %8.2f Mrays/s [%.2f, %.2f]\n",
@@ -939,8 +963,13 @@ main(int argc, char** argv)
               "coherent",
               "incoherent",
               "incoherent");
-  std::printf("%-44s %10s %10s | %12s %12s | %12s %12s\n", "Configuration", "1 thread", "threaded", "1 thr Mr/s",
-              (std::to_string(opt.threads) + " thr Mr/s").c_str(), "1 thr Mr/s",
+  std::printf("%-44s %10s %10s | %12s %12s | %12s %12s\n",
+              "Configuration",
+              "1 thread",
+              "threaded",
+              "1 thr Mr/s",
+              (std::to_string(opt.threads) + " thr Mr/s").c_str(),
+              "1 thr Mr/s",
               (std::to_string(opt.threads) + " thr Mr/s").c_str());
 
   for (const auto& r : rows) {

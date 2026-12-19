@@ -8,12 +8,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  Lint:
+    name: Formatting, licensing and spelling (pre-commit)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run every pre-commit hook on every file
+        run: |
+          python3 -m pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+
   Benchmark:
     uses: ./.github/workflows/build-and-run.yml
 
   CI-passed:
-    needs: [Benchmark]
-    runs-on: ubuntu-latest
+    # The single required status check. It runs even when a dependency fails or is canceled (a plain `needs` would
+    # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
+    # succeeded.
+    if: always()
+    needs: [Lint, Benchmark]
+    runs-on: ubuntu-24.04
     steps:
-      - name: Do nothing
-        run: "true"
+      - name: Require every dependency to have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<< "$RESULTS")
+          if [[ -n "$failed" ]]; then
+            echo "These required jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "All required jobs succeeded."

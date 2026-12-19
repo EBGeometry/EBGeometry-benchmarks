@@ -89,10 +89,9 @@ public:
     const SDF& sdf = *m_sdf;
 
     for (std::size_t i = 0; i < a_n; i++) {
-      const Ray3&                    r = a_rays[i];
-      const EBGeometry::RayT<T>      ray{Vec3(r.o[0], r.o[1], r.o[2]), Vec3(r.d[0], r.d[1], r.d[2])};
-      const EBGeometry::HitT<T>      hit =
-        EBGeometry::firstHit(sdf, ray, T(0), EBGeometry::Math::Limits<T>::infinity());
+      const Ray3&               r = a_rays[i];
+      const EBGeometry::RayT<T> ray{Vec3(r.o[0], r.o[1], r.o[2]), Vec3(r.d[0], r.d[1], r.d[2])};
+      const EBGeometry::HitT<T> hit = EBGeometry::firstHit(sdf, ray, T(0), EBGeometry::Math::Limits<T>::infinity());
 
       if (hit.hit()) {
         a_hits[i] = Hit{hit.m_t, hit.m_primitive};
@@ -116,8 +115,8 @@ Scene
 loadScene(const std::string& a_file, const bool a_warnOnDefect)
 {
   const auto onDefect = a_warnOnDefect ? EBGeometry::Parser::OnDefect::Warn : EBGeometry::Parser::OnDefect::Throw;
-  g_readerTriangles = EBGeometry::Parser::readIntoTriangles<T>(a_file, onDefect);
-  const auto& tris  = g_readerTriangles;
+  g_readerTriangles   = EBGeometry::Parser::readIntoTriangles<T>(a_file, onDefect);
+  const auto& tris    = g_readerTriangles;
 
   Scene s;
   s.name = a_file;

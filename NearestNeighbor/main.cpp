@@ -310,9 +310,9 @@ runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
       const Kd3& tree = *treeExpected;
 
       auto nnOther = [&](std::size_t i) -> T {
-        const Kd3::point_t              q = {a_positions[i][0], a_positions[i][1], a_positions[i][2]};
-        std::array<Kd3::KnnResult, 2>   buf{};
-        const auto                      res = tree.query_knn(q, buf);
+        const Kd3::point_t            q = {a_positions[i][0], a_positions[i][1], a_positions[i][2]};
+        std::array<Kd3::KnnResult, 2> buf{};
+        const auto                    res = tree.query_knn(q, buf);
         if (res) {
           for (const auto& kr : *res) {
             if (kr.payload_id != static_cast<std::uint32_t>(i)) { // skip the query point itself (dist 0)
@@ -362,9 +362,9 @@ runCase(const std::string& a_label, const std::vector<Vec3>& a_positions)
       const Kd3f& tree = *treeExpected;
 
       auto nnOther = [&](std::size_t i) -> float {
-        const Kd3f::point_t q = {static_cast<float>(a_positions[i][0]),
-                                 static_cast<float>(a_positions[i][1]),
-                                 static_cast<float>(a_positions[i][2])};
+        const Kd3f::point_t            q = {static_cast<float>(a_positions[i][0]),
+                                            static_cast<float>(a_positions[i][1]),
+                                            static_cast<float>(a_positions[i][2])};
         std::array<Kd3f::KnnResult, 2> buf{};
         const auto                     res = tree.query_knn(q, buf);
         if (res) {
