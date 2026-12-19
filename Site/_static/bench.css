@@ -196,3 +196,24 @@ table.bench-capabilities td {
 .bench-grid {
     overflow-x: auto;
 }
+
+/* What a comparison measures, above its chart; the chart's directions */
+.bench-what {
+    font-size: 0.85em;
+    color: var(--sy-c-light);
+    margin: 0.2em 0 0.8em 0;
+}
+.bench-direction {
+    fill: var(--sy-c-light);
+    font-style: italic;
+}
+
+/* Headers may wrap (they carry units and arrows); the cells stay on one line */
+.bench-table th {
+    white-space: normal;
+    vertical-align: bottom;
+}
+.bench-table td:first-child {
+    white-space: normal;
+    min-width: 12em;
+}

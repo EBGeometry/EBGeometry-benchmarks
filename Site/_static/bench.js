@@ -172,7 +172,8 @@
           "Each cell: the library's speed relative to EBGeometry's default configuration on the same machine, " +
           "on every thread, at its best configuration; the median over every machine, input and query of suite " +
           suite +
-          ". Above 1× the library is faster.",
+          ". A ratio of throughputs (queries or rays per second, where higher is better): above 1× the library is " +
+          "faster than EBGeometry, below 1× slower.",
       })
     );
   }
@@ -240,7 +241,8 @@
     }
 
     bar.append(count, share);
-    node.append(bar, plot, table);
+    const what = el("p", { class: "bench-what" });
+    node.append(bar, what, plot, table);
 
     function draw() {
       const params = new URLSearchParams(location.hash.slice(1));
@@ -266,6 +268,20 @@
 
       plot.replaceChildren();
       table.replaceChildren();
+      what.replaceChildren();
+
+      if (rs.length) {
+        const r0 = rs[0];
+        const sizeUnit = r0.benchmark === "nearest-neighbor" ? "points" : "triangles";
+        const threadText = state.threads === "1" ? "1 thread" : "every hardware thread of each machine";
+        what.append(
+          el("strong", { text: "Measured: " }),
+          `${r0.queries.toLocaleString("en-US")} ${r0.unit} per repetition on ${r0.input} ` +
+            `(${r0.size.toLocaleString("en-US")} ${sizeUnit}), ${r0.precision}, on ${threadText}. ` +
+            `Each library's throughput in ${r0.unit} per second (higher is better), divided by EBGeometry's on the ` +
+            `same machine: a ratio, with no unit. Above 1× the library is faster than EBGeometry, below 1× slower.`
+        );
+      }
 
       if (!rs.length) {
         plot.append(empty("No results for this selection."));
@@ -282,7 +298,7 @@
       }
 
       drawPlot(plot, [...rows.entries()].filter(([, v]) => !v[0].baseline), runs);
-      drawTable(table, [...rows.entries()], runs, state.threads);
+      drawTable(table, [...rows.entries()], runs, state.threads, rs[0].unit);
     }
 
     draw();
@@ -298,20 +314,24 @@
     hi = Math.ceil(hi);
 
     const W = 820, left = 330, right = 20, rowH = 30, top = 28;
-    const H = top + rows.length * rowH + 30;
+    const H = top + rows.length * rowH + 64;
+    const axisY = H - 46; // the tick labels; the axis title and the directions are below them
     const x = (v) => left + ((Math.log2(v) - lo) / (hi - lo)) * (W - left - right);
     const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "bench-svg", role: "img" });
 
     for (let e = lo; e <= hi; e++) {
       const v = Math.pow(2, e);
       svg.append(
-        S("line", { x1: x(v), x2: x(v), y1: top - 6, y2: H - 26, class: e === 0 ? "bench-axis-one" : "bench-axis" }),
-        S("text", { x: x(v), y: H - 10, class: "bench-tick", "text-anchor": "middle", text: v >= 1 ? v + "×" : "1/" + 1 / v + "×" })
+        S("line", { x1: x(v), x2: x(v), y1: top - 6, y2: axisY - 16, class: e === 0 ? "bench-axis-one" : "bench-axis" }),
+        S("text", { x: x(v), y: axisY, class: "bench-tick", "text-anchor": "middle", text: v >= 1 ? v + "×" : "1/" + 1 / v + "×" })
       );
     }
 
     svg.append(
-      S("text", { x: x(1), y: 14, class: "bench-tick", "text-anchor": "middle", text: "EBGeometry (default) = 1×" })
+      S("text", { x: x(1), y: 14, class: "bench-tick", "text-anchor": "middle", text: "EBGeometry (default) = 1×" }),
+      S("text", { x: (left + W - right) / 2, y: axisY + 20, class: "bench-label", "text-anchor": "middle", text: "Throughput relative to EBGeometry on the same machine (ratio, log scale)" }),
+      S("text", { x: left, y: axisY + 40, class: "bench-direction", "text-anchor": "start", text: "← slower than EBGeometry" }),
+      S("text", { x: W - right, y: axisY + 40, class: "bench-direction", "text-anchor": "end", text: "faster than EBGeometry →" })
     );
 
     rows.forEach(([name, rs], i) => {
@@ -354,11 +374,11 @@
     node.append(svg, legend);
   }
 
-  function drawTable(node, rows, runs, threads) {
+  function drawTable(node, rows, runs, threads, unit) {
     const head = el(
       "tr",
       null,
-      ["Library · configuration", "Machines", "vs EBGeometry", "Throughput", "Build", "Answers"].map((h) =>
+      ["Library · configuration", "Machines", "vs EBGeometry ↑", `Throughput ↑ (${unit} per second)`, "Build ↓ (ms)", "Answers"].map((h) =>
         el("th", { text: h })
       )
     );
@@ -381,7 +401,7 @@
         el("td", { text: String(new Set(rs.map((r) => runs[r.run].machine)).size) }),
         el("td", { text: rs[0].baseline ? "1.00×" : oneThreadOnly ? "1 thread only" : ratio(median(ratios)) + spread }),
         el("td", { text: rate(median(ok.map((r) => rateOf(r, threads)).filter((x) => x))) }),
-        el("td", { text: builds.length ? median(builds).toFixed(1) + " ms" : "–" }),
+        el("td", { text: builds.length ? median(builds).toFixed(1) : "–" }),
         el("td", { class: rs.some((r) => r.status === "fail") ? "bench-fail" : null, text: statuses })
       );
     });
@@ -391,7 +411,8 @@
       el("p", {
         class: "bench-small",
         text:
-          "Medians over the machines. Throughput is absolute, so it differs between machines; the ratio to " +
+          "↑ higher is better, ↓ lower is better. Medians over the machines; in brackets, the lowest and highest " +
+          "machine. Throughput is absolute, so it differs between machines; the ratio to " +
           "EBGeometry is taken on each machine and is what is compared. Answers: ok (none differ), explained " +
           "(only accepted differences, such as a grazing ray), fail (shown, never compared).",
       })
@@ -521,12 +542,19 @@
       const groups = new Map();
 
       for (const x of results) {
-        const k = [x.benchmark, x.input, x.query, x.precision].join(" · ");
+        const size = `${x.input} (${x.size.toLocaleString("en-US")} ${x.benchmark === "nearest-neighbor" ? "points" : "triangles"})`;
+        const k = [x.benchmark, size, `${x.query}, ${x.queries.toLocaleString("en-US")} ${x.unit}`, x.precision].join(" · ");
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(x);
       }
 
       tables.replaceChildren(
+        el("p", {
+          class: "bench-small",
+          text:
+            "↑ higher is better, ↓ lower is better. vs EBGeometry: the throughput on every thread over EBGeometry's " +
+            "default configuration's, in this run (a ratio; above 1× faster than EBGeometry).",
+        }),
         ...[...groups.entries()].map(([k, xs]) =>
           el(
             "div",
@@ -538,7 +566,7 @@
               el(
                 "thead",
                 null,
-                el("tr", null, ["Library · configuration", "Build", "1 thread", r.threads + " threads", "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
+                el("tr", null, ["Library · configuration", "Build ↓ (ms)", `1 thread ↑ (${xs[0].unit}/s)`, `${r.threads} threads ↑ (${xs[0].unit}/s)`, "vs EBGeometry ↑", "Answers"].map((h) => el("th", { text: h })))
               ),
               el(
                 "tbody",
@@ -548,7 +576,7 @@
                     "tr",
                     { class: x.baseline ? "bench-baseline" : null },
                     el("td", { text: configName(x) + (x.baseline ? " (baseline)" : "") }),
-                    el("td", { text: x.build_ms !== null ? x.build_ms.toFixed(1) + " ms" : "–" }),
+                    el("td", { text: x.build_ms !== null ? x.build_ms.toFixed(1) : "–" }),
                     el("td", { text: rate(x.rate1) }),
                     el("td", { text: rate(x.rateN) }),
                     el("td", { text: x.baseline ? "1.00×" : ratio(x.ratio) }),
