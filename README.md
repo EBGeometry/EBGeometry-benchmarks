@@ -62,7 +62,7 @@ Running
 
 ```bash
 python3 bench.py run --quick     # about a minute: checks that everything builds, runs and agrees
-python3 bench.py run             # the full suite, about 15 minutes on a desktop
+python3 bench.py run             # the full suite, a few minutes on a desktop
 python3 bench.py report build/results/<file>.json
 ```
 
