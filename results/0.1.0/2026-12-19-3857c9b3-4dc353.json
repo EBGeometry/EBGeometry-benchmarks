@@ -1,0 +1,3870 @@
+{
+ "schema": 1,
+ "suite": {
+  "version": "0.1.0",
+  "commit": "af8dbd81",
+  "dirty": false
+ },
+ "run": {
+  "date": "2026-12-19T23:14:14Z",
+  "mode": "full",
+  "duration_s": 130,
+  "threads": 24,
+  "pinned_cpu": null,
+  "conditions": {
+   "before": {
+    "load": 0.58,
+    "governor": "powersave",
+    "turbo": true
+   },
+   "after": {
+    "load": 1.72,
+    "governor": "powersave",
+    "turbo": true
+   }
+  }
+ },
+ "contributor": {
+  "github": "rmrsk",
+  "label": null
+ },
+ "machine": {
+  "id": "3857c9b3",
+  "os": {
+   "name": "Linux",
+   "release": "6.14.0-33-generic",
+   "distribution": "Ubuntu 24.04.3 LTS"
+  },
+  "cpu": {
+   "model": "12th Gen Intel(R) Core(TM) i9-12900K",
+   "vendor": "GenuineIntel",
+   "arch": "x86_64",
+   "cores": 16,
+   "threads": 24,
+   "hybrid": true,
+   "max_mhz": 5200,
+   "isa": [
+    "sse4.2",
+    "avx",
+    "avx2",
+    "fma"
+   ],
+   "cache_kb": {
+    "l1d": 640,
+    "l2": 14336,
+    "l3": 30720
+   }
+  },
+  "memory_gb": 63,
+  "gpus": [
+   {
+    "name": "NVIDIA RTX A4000",
+    "driver": "550.163.01",
+    "memory_gb": 16
+   }
+  ]
+ },
+ "build": {
+  "compiler": {
+   "id": "GNU",
+   "version": "13.3.0"
+  },
+  "flags": "-O3 -DNDEBUG -march=native",
+  "build_type": "Release",
+  "native": true,
+  "cmake": "3.28.3",
+  "fcpw_simd_width": 8
+ },
+ "libraries": {
+  "EBGeometry": {
+   "version": "v1.3.0",
+   "commit": "53aee4a6"
+  },
+  "nanoflann": {
+   "version": "1.10.1-7-g8c2d1e3",
+   "commit": "8c2d1e3f"
+  },
+  "picoflann": {
+   "version": "d5fd165",
+   "commit": "d5fd165a"
+  },
+  "kd3": {
+   "version": "v1.0.0",
+   "commit": "e389a4e5"
+  },
+  "fcpw": {
+   "version": "v1.2.0-147-gffcd9e7",
+   "commit": "ffcd9e7e"
+  },
+  "TriangleMeshDistance": {
+   "version": "v1.1.0-4-g5530eaa",
+   "commit": "5530eaa8"
+  },
+  "tinybvh": {
+   "version": "58439ef",
+   "commit": "58439efd"
+  }
+ },
+ "results": [
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 46.9449,
+     "min": 46.5406,
+     "max": 50.7758
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3518130.0,
+     "min": 3506370.0,
+     "max": 3523750.0
+    },
+    {
+     "threads": 24,
+     "median": 50875400.0,
+     "min": 49545600.0,
+     "max": 51726600.0
+    }
+   ],
+   "memory_bytes": 23716840,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 46.9449,
+     "min": 46.5406,
+     "max": 50.7758
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1571130.0,
+     "min": 1566560.0,
+     "max": 1573770.0
+    },
+    {
+     "threads": 24,
+     "median": 22068200.0,
+     "min": 21966300.0,
+     "max": 23169100.0
+    }
+   ],
+   "memory_bytes": 23716840,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 8.27584,
+     "min": 8.21608,
+     "max": 10.612
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4164570.0,
+     "min": 4147590.0,
+     "max": 4171720.0
+    },
+    {
+     "threads": 24,
+     "median": 52017900.0,
+     "min": 51677500.0,
+     "max": 53315800.0
+    }
+   ],
+   "memory_bytes": 12048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 8.27584,
+     "min": 8.21608,
+     "max": 10.612
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1097370.0,
+     "min": 1061080.0,
+     "max": 1098850.0
+    },
+    {
+     "threads": 24,
+     "median": 14372600.0,
+     "min": 14340500.0,
+     "max": 14389500.0
+    }
+   ],
+   "memory_bytes": 12048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3489440.0,
+     "min": 3466150.0,
+     "max": 3493190.0
+    }
+   ],
+   "memory_bytes": 23716840,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1445690.0,
+     "min": 1433420.0,
+     "max": 1462560.0
+    }
+   ],
+   "memory_bytes": 23716840,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 61.8881,
+     "min": 61.8258,
+     "max": 62.0486
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4815080.0,
+     "min": 4707440.0,
+     "max": 4820210.0
+    },
+    {
+     "threads": 24,
+     "median": 60127600.0,
+     "min": 59786400.0,
+     "max": 61915200.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 61.8881,
+     "min": 61.8258,
+     "max": 62.0486
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1554800.0,
+     "min": 1541180.0,
+     "max": 1557610.0
+    },
+    {
+     "threads": 24,
+     "median": 21195600.0,
+     "min": 21078500.0,
+     "max": 21772900.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.7302,
+     "min": 58.6611,
+     "max": 58.898
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2293620.0,
+     "min": 2281310.0,
+     "max": 2296270.0
+    },
+    {
+     "threads": 24,
+     "median": 33236200.0,
+     "min": 25410300.0,
+     "max": 33638100.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.7302,
+     "min": 58.6611,
+     "max": 58.898
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 789837,
+     "min": 789122,
+     "max": 790504
+    },
+    {
+     "threads": 24,
+     "median": 11398600.0,
+     "min": 11393900.0,
+     "max": 11407600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 50.1019,
+     "min": 50.0427,
+     "max": 50.5147
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4478570.0,
+     "min": 4440400.0,
+     "max": 4492580.0
+    },
+    {
+     "threads": 24,
+     "median": 62167500.0,
+     "min": 61871100.0,
+     "max": 62385600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 50.1019,
+     "min": 50.0427,
+     "max": 50.5147
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1401580.0,
+     "min": 1388810.0,
+     "max": 1407980.0
+    },
+    {
+     "threads": 24,
+     "median": 21543500.0,
+     "min": 21510500.0,
+     "max": 21623600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 53.7427,
+     "min": 53.0073,
+     "max": 53.9264
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3253640.0,
+     "min": 3238560.0,
+     "max": 3258260.0
+    },
+    {
+     "threads": 24,
+     "median": 46680100.0,
+     "min": 36594200.0,
+     "max": 47149700.0
+    }
+   ],
+   "memory_bytes": 40734480,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 53.7427,
+     "min": 53.0073,
+     "max": 53.9264
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1474060.0,
+     "min": 1471080.0,
+     "max": 1476280.0
+    },
+    {
+     "threads": 24,
+     "median": 20591400.0,
+     "min": 20448500.0,
+     "max": 20690500.0
+    }
+   ],
+   "memory_bytes": 40734480,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 9.04636,
+     "min": 8.94715,
+     "max": 9.392
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4198580.0,
+     "min": 4189910.0,
+     "max": 4207780.0
+    },
+    {
+     "threads": 24,
+     "median": 51141000.0,
+     "min": 50528900.0,
+     "max": 51433700.0
+    }
+   ],
+   "memory_bytes": 18048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 9.04636,
+     "min": 8.94715,
+     "max": 9.392
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1109370.0,
+     "min": 1071580.0,
+     "max": 1110920.0
+    },
+    {
+     "threads": 24,
+     "median": 14186700.0,
+     "min": 11106900.0,
+     "max": 15317300.0
+    }
+   ],
+   "memory_bytes": 18048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3134200.0,
+     "min": 2936590.0,
+     "max": 3166810.0
+    }
+   ],
+   "memory_bytes": 40734480,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1280680.0,
+     "min": 1279190.0,
+     "max": 1283190.0
+    }
+   ],
+   "memory_bytes": 40734480,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 65.3159,
+     "min": 65.275,
+     "max": 65.6909
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4720980.0,
+     "min": 4708050.0,
+     "max": 4734630.0
+    },
+    {
+     "threads": 24,
+     "median": 56779700.0,
+     "min": 54897600.0,
+     "max": 60071700.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 65.3159,
+     "min": 65.275,
+     "max": 65.6909
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1523620.0,
+     "min": 1518980.0,
+     "max": 1526900.0
+    },
+    {
+     "threads": 24,
+     "median": 20174700.0,
+     "min": 19969800.0,
+     "max": 20414300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 59.8885,
+     "min": 59.5547,
+     "max": 60.0425
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2380860.0,
+     "min": 2376130.0,
+     "max": 2384890.0
+    },
+    {
+     "threads": 24,
+     "median": 33584700.0,
+     "min": 33176200.0,
+     "max": 34313800.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 59.8885,
+     "min": 59.5547,
+     "max": 60.0425
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 821707,
+     "min": 821117,
+     "max": 823210
+    },
+    {
+     "threads": 24,
+     "median": 11601600.0,
+     "min": 11571900.0,
+     "max": 11679700.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 55.0777,
+     "min": 54.7268,
+     "max": 55.2373
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4096790.0,
+     "min": 4003910.0,
+     "max": 4111580.0
+    },
+    {
+     "threads": 24,
+     "median": 57608500.0,
+     "min": 57341500.0,
+     "max": 58131600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "uniform-cube",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 55.0777,
+     "min": 54.7268,
+     "max": 55.2373
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1312460.0,
+     "min": 1305490.0,
+     "max": 1313140.0
+    },
+    {
+     "threads": 24,
+     "median": 19861100.0,
+     "min": 19804400.0,
+     "max": 19875600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 47.8344,
+     "min": 47.6538,
+     "max": 48.1794
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4078860.0,
+     "min": 4072080.0,
+     "max": 4099370.0
+    },
+    {
+     "threads": 24,
+     "median": 54925100.0,
+     "min": 47470700.0,
+     "max": 57245800.0
+    }
+   ],
+   "memory_bytes": 24025096,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 47.8344,
+     "min": 47.6538,
+     "max": 48.1794
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2198380.0,
+     "min": 2138700.0,
+     "max": 2204460.0
+    },
+    {
+     "threads": 24,
+     "median": 30501500.0,
+     "min": 30312300.0,
+     "max": 31611400.0
+    }
+   ],
+   "memory_bytes": 24025096,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 6.98164,
+     "min": 6.82575,
+     "max": 7.137
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4225450.0,
+     "min": 3797930.0,
+     "max": 4251470.0
+    },
+    {
+     "threads": 24,
+     "median": 53931700.0,
+     "min": 53407900.0,
+     "max": 54801200.0
+    }
+   ],
+   "memory_bytes": 12048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 6.98164,
+     "min": 6.82575,
+     "max": 7.137
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1655900.0,
+     "min": 1651020.0,
+     "max": 1658800.0
+    },
+    {
+     "threads": 24,
+     "median": 23352400.0,
+     "min": 23214900.0,
+     "max": 23552000.0
+    }
+   ],
+   "memory_bytes": 12048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4038660.0,
+     "min": 4029180.0,
+     "max": 4053350.0
+    }
+   ],
+   "memory_bytes": 24025096,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1996600.0,
+     "min": 1982990.0,
+     "max": 2020450.0
+    }
+   ],
+   "memory_bytes": 24025096,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 63.1668,
+     "min": 63.0536,
+     "max": 63.8521
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 6240410.0,
+     "min": 6224650.0,
+     "max": 6252210.0
+    },
+    {
+     "threads": 24,
+     "median": 81749300.0,
+     "min": 78822100.0,
+     "max": 82571300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 63.1668,
+     "min": 63.0536,
+     "max": 63.8521
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2174770.0,
+     "min": 2165380.0,
+     "max": 2176460.0
+    },
+    {
+     "threads": 24,
+     "median": 30338100.0,
+     "min": 30105000.0,
+     "max": 30529600.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.0303,
+     "min": 57.9169,
+     "max": 58.2775
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3854040.0,
+     "min": 3809480.0,
+     "max": 3861810.0
+    },
+    {
+     "threads": 24,
+     "median": 55194100.0,
+     "min": 54095000.0,
+     "max": 55295800.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.0303,
+     "min": 57.9169,
+     "max": 58.2775
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1417970.0,
+     "min": 1400460.0,
+     "max": 1420130.0
+    },
+    {
+     "threads": 24,
+     "median": 19962300.0,
+     "min": 16508600.0,
+     "max": 20506500.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 48.3221,
+     "min": 48.2236,
+     "max": 48.395
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 5836100.0,
+     "min": 5831770.0,
+     "max": 5861530.0
+    },
+    {
+     "threads": 24,
+     "median": 81273900.0,
+     "min": 80940000.0,
+     "max": 82057500.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 48.3221,
+     "min": 48.2236,
+     "max": 48.395
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2008220.0,
+     "min": 2004280.0,
+     "max": 2009870.0
+    },
+    {
+     "threads": 24,
+     "median": 30272000.0,
+     "min": 23016200.0,
+     "max": 30520300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 54.2908,
+     "min": 54.1373,
+     "max": 54.4182
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3875740.0,
+     "min": 3858510.0,
+     "max": 3895450.0
+    },
+    {
+     "threads": 24,
+     "median": 51632300.0,
+     "min": 51360400.0,
+     "max": 52241300.0
+    }
+   ],
+   "memory_bytes": 41225200,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH",
+    "params": {
+     "K": "4",
+     "W": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 54.2908,
+     "min": 54.1373,
+     "max": 54.4182
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2108080.0,
+     "min": 2096710.0,
+     "max": 2110980.0
+    },
+    {
+     "threads": 24,
+     "median": 28332900.0,
+     "min": 28130100.0,
+     "max": 29948300.0
+    }
+   ],
+   "memory_bytes": 41225200,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 8.43525,
+     "min": 8.2733,
+     "max": 8.59094
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4518920.0,
+     "min": 4508270.0,
+     "max": 4522300.0
+    },
+    {
+     "threads": 24,
+     "median": 56335400.0,
+     "min": 55640600.0,
+     "max": 57720100.0
+    }
+   ],
+   "memory_bytes": 18048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudHashGrid",
+    "params": {
+     "target_per_cell": "1"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 8.43525,
+     "min": 8.2733,
+     "max": 8.59094
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1711790.0,
+     "min": 1710140.0,
+     "max": 1713380.0
+    },
+    {
+     "threads": 24,
+     "median": 24277000.0,
+     "min": 24218500.0,
+     "max": 24356000.0
+    }
+   ],
+   "memory_bytes": 18048004,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3704050.0,
+     "min": 3690950.0,
+     "max": 3726180.0
+    }
+   ],
+   "memory_bytes": 41225200,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "PointCloudBVH, batch",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "query": "allNearestNeighbors"
+    }
+   },
+   "baseline": false,
+   "build_ms": [],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1728410.0,
+     "min": 1726710.0,
+     "max": 1730680.0
+    }
+   ],
+   "memory_bytes": 41225200,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 66.0678,
+     "min": 65.9452,
+     "max": 66.4859
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 5975840.0,
+     "min": 5236330.0,
+     "max": 6112060.0
+    },
+    {
+     "threads": 24,
+     "median": 78538300.0,
+     "min": 77449000.0,
+     "max": 79329400.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "nanoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {
+     "leaf_max_size": "10"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 66.0678,
+     "min": 65.9452,
+     "max": 66.4859
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 2133380.0,
+     "min": 2048970.0,
+     "max": 2157970.0
+    },
+    {
+     "threads": 24,
+     "median": 29504800.0,
+     "min": 29313100.0,
+     "max": 29829800.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.8617,
+     "min": 58.6716,
+     "max": 59.3873
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 3955410.0,
+     "min": 3886780.0,
+     "max": 3989430.0
+    },
+    {
+     "threads": 24,
+     "median": 55265600.0,
+     "min": 55042400.0,
+     "max": 55906800.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "picoflann",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 58.8617,
+     "min": 58.6716,
+     "max": 59.3873
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1465000.0,
+     "min": 1458630.0,
+     "max": 1466530.0
+    },
+    {
+     "threads": 24,
+     "median": 20552500.0,
+     "min": 20485400.0,
+     "max": 20712200.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k1",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 52.7341,
+     "min": 52.5222,
+     "max": 53.3411
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 5521000.0,
+     "min": 5482190.0,
+     "max": 5534730.0
+    },
+    {
+     "threads": 24,
+     "median": 76211100.0,
+     "min": 75228200.0,
+     "max": 76893300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "nearest-neighbor",
+   "input": {
+    "name": "sphere-surface",
+    "size": 500000,
+    "seed": 123456789
+   },
+   "query": "nearest-k8",
+   "queries": 500000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "kd3",
+   "configuration": {
+    "name": "KD-tree",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 52.7341,
+     "min": 52.5222,
+     "max": 53.3411
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1870470.0,
+     "min": 1865290.0,
+     "max": 1871740.0
+    },
+    {
+     "threads": 24,
+     "median": 28211000.0,
+     "min": 22863300.0,
+     "max": 28584400.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 500,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-box",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 72.0586,
+     "min": 63.0119,
+     "max": 72.7034
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 446013,
+     "min": 438354,
+     "max": 446025
+    },
+    {
+     "threads": 24,
+     "median": 5255210.0,
+     "min": 5169830.0,
+     "max": 5282460.0
+    }
+   ],
+   "memory_bytes": 16842952,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-shell",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 72.0586,
+     "min": 63.0119,
+     "max": 72.7034
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1896160.0,
+     "min": 1893260.0,
+     "max": 1900400.0
+    },
+    {
+     "threads": 24,
+     "median": 22019400.0,
+     "min": 19369600.0,
+     "max": 22534200.0
+    }
+   ],
+   "memory_bytes": 16842952,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-box",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF, host SIMD width",
+    "params": {
+     "K": "4",
+     "W": "8",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 62.039,
+     "min": 52.227,
+     "max": 63.1776
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 489219,
+     "min": 488698,
+     "max": 489318
+    },
+    {
+     "threads": 24,
+     "median": 5078580.0,
+     "min": 5008340.0,
+     "max": 5628190.0
+    }
+   ],
+   "memory_bytes": 16717496,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-shell",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF, host SIMD width",
+    "params": {
+     "K": "4",
+     "W": "8",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 62.039,
+     "min": 52.227,
+     "max": 63.1776
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1949800.0,
+     "min": 1943650.0,
+     "max": 1953010.0
+    },
+    {
+     "threads": 24,
+     "median": 20257300.0,
+     "min": 19741600.0,
+     "max": 22021000.0
+    }
+   ],
+   "memory_bytes": 16717496,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-box",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "fcpw",
+   "configuration": {
+    "name": "BVH, vectorized (Enoki)",
+    "params": {
+     "aggregate": "Bvh_SurfaceArea",
+     "simd_width": "8"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 31.5174,
+     "min": 31.4531,
+     "max": 31.739
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 443584,
+     "min": 443461,
+     "max": 443844
+    },
+    {
+     "threads": 24,
+     "median": 5105050.0,
+     "min": 5071500.0,
+     "max": 5151930.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-shell",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "float",
+   "contender": "fcpw",
+   "configuration": {
+    "name": "BVH, vectorized (Enoki)",
+    "params": {
+     "aggregate": "Bvh_SurfaceArea",
+     "simd_width": "8"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 31.5174,
+     "min": 31.4531,
+     "max": 31.739
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1628370.0,
+     "min": 1624400.0,
+     "max": 1630190.0
+    },
+    {
+     "threads": 24,
+     "median": 18493900.0,
+     "min": 18162700.0,
+     "max": 21214300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-box",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 83.7697,
+     "min": 83.669,
+     "max": 83.8383
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 390616,
+     "min": 367151,
+     "max": 395430
+    },
+    {
+     "threads": 24,
+     "median": 3624910.0,
+     "min": 3520210.0,
+     "max": 4007070.0
+    }
+   ],
+   "memory_bytes": 32143888,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-shell",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "construction": "SAH",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 83.7697,
+     "min": 83.669,
+     "max": 83.8383
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 1435320.0,
+     "min": 1425730.0,
+     "max": 1443990.0
+    },
+    {
+     "threads": 24,
+     "median": 14858000.0,
+     "min": 14730200.0,
+     "max": 16806900.0
+    }
+   ],
+   "memory_bytes": 32143888,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-box",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "TriangleMeshDistance",
+   "configuration": {
+    "name": "BVH",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 85.8831,
+     "min": 85.7498,
+     "max": 85.9949
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 119731,
+     "min": 119555,
+     "max": 119955
+    },
+    {
+     "threads": 24,
+     "median": 1603390.0,
+     "min": 1566500.0,
+     "max": 1622100.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-point",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261219
+   },
+   "query": "closest-point-shell",
+   "queries": 200000,
+   "unit": "queries",
+   "precision": "double",
+   "contender": "TriangleMeshDistance",
+   "configuration": {
+    "name": "BVH",
+    "params": {}
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 85.8831,
+     "min": 85.7498,
+     "max": 85.9949
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 406720,
+     "min": 383650,
+     "max": 408689
+    },
+    {
+     "threads": 24,
+     "median": 5571700.0,
+     "min": 5046770.0,
+     "max": 5628200.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 1000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 0
+   },
+   "query": "closest-hit-coherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH",
+    "params": {
+     "layout": "BVH"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 7.40816,
+     "min": 7.3988,
+     "max": 7.57004
+    },
+    {
+     "threads": 24,
+     "median": 2.18198,
+     "min": 2.16514,
+     "max": 2.22759
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 16748900.0,
+     "min": 16730800.0,
+     "max": 16773700.0
+    },
+    {
+     "threads": 24,
+     "median": 180254000.0,
+     "min": 174553000.0,
+     "max": 185157000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261120
+   },
+   "query": "closest-hit-incoherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH",
+    "params": {
+     "layout": "BVH"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 7.40816,
+     "min": 7.3988,
+     "max": 7.57004
+    },
+    {
+     "threads": 24,
+     "median": 2.18198,
+     "min": 2.16514,
+     "max": 2.22759
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4440490.0,
+     "min": 4106160.0,
+     "max": 4444400.0
+    },
+    {
+     "threads": 24,
+     "median": 61218500.0,
+     "min": 60845900.0,
+     "max": 61257300.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 0
+   },
+   "query": "closest-hit-coherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 71.9804,
+     "min": 63.0427,
+     "max": 72.1147
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 13991700.0,
+     "min": 13948800.0,
+     "max": 14010800.0
+    },
+    {
+     "threads": 24,
+     "median": 146593000.0,
+     "min": 144375000.0,
+     "max": 157146000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 6,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 4,
+       "hit/miss at a triangle's edge (grazing)": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261120
+   },
+   "query": "closest-hit-incoherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF",
+    "params": {
+     "K": "4",
+     "W": "4",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": true,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 71.9804,
+     "min": 63.0427,
+     "max": 72.1147
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4473710.0,
+     "min": 4468210.0,
+     "max": 4487930.0
+    },
+    {
+     "threads": 24,
+     "median": 56885900.0,
+     "min": 56753900.0,
+     "max": 59388200.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 3,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 2,
+       "hit/miss at a triangle's edge (grazing)": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 0
+   },
+   "query": "closest-hit-coherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF, host SIMD width",
+    "params": {
+     "K": "4",
+     "W": "8",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 48.5611,
+     "min": 48.3962,
+     "max": 52.2031
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 14468800.0,
+     "min": 14415900.0,
+     "max": 14510300.0
+    },
+    {
+     "threads": 24,
+     "median": 152039000.0,
+     "min": 133159000.0,
+     "max": 157481000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 6,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 4,
+       "hit/miss at a triangle's edge (grazing)": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261120
+   },
+   "query": "closest-hit-incoherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "EBGeometry",
+   "configuration": {
+    "name": "TriMeshSDF, host SIMD width",
+    "params": {
+     "K": "4",
+     "W": "8",
+     "max_leaf_groups": "4"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 48.5611,
+     "min": 48.3962,
+     "max": 52.2031
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 4658000.0,
+     "min": 4615300.0,
+     "max": 4662190.0
+    },
+    {
+     "threads": 24,
+     "median": 54666400.0,
+     "min": 54240100.0,
+     "max": 55946900.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 3,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 2,
+       "hit/miss at a triangle's edge (grazing)": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 0
+   },
+   "query": "closest-hit-coherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH4_CPU",
+    "params": {
+     "layout": "BVH4_CPU"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 13.2647,
+     "min": 13.0905,
+     "max": 13.3398
+    },
+    {
+     "threads": 24,
+     "median": 6.61454,
+     "min": 6.0086,
+     "max": 6.9427
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 34842600.0,
+     "min": 34825200.0,
+     "max": 34882200.0
+    },
+    {
+     "threads": 24,
+     "median": 364317000.0,
+     "min": 348930000.0,
+     "max": 384870000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 2,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261120
+   },
+   "query": "closest-hit-incoherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH4_CPU",
+    "params": {
+     "layout": "BVH4_CPU"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 13.2647,
+     "min": 13.0905,
+     "max": 13.3398
+    },
+    {
+     "threads": 24,
+     "median": 6.61454,
+     "min": 6.0086,
+     "max": 6.9427
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 8657280.0,
+     "min": 8654470.0,
+     "max": 8666310.0
+    },
+    {
+     "threads": 24,
+     "median": 119732000.0,
+     "min": 117825000.0,
+     "max": 124757000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 0
+   },
+   "query": "closest-hit-coherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH8_CPU",
+    "params": {
+     "layout": "BVH8_CPU"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 14.8401,
+     "min": 14.6795,
+     "max": 14.9182
+    },
+    {
+     "threads": 24,
+     "median": 6.60763,
+     "min": 6.255,
+     "max": 7.33631
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 31115000.0,
+     "min": 30989800.0,
+     "max": 31143800.0
+    },
+    {
+     "threads": 24,
+     "median": 357188000.0,
+     "min": 343568000.0,
+     "max": 367852000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "explained",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 2,
+      "unexplained": 0,
+      "explained": {
+       "farther hit through the nearer triangle's edge/vertex": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "closest-hit",
+   "input": {
+    "name": "armadillo",
+    "size": 99976,
+    "seed": 20261120
+   },
+   "query": "closest-hit-incoherent",
+   "queries": 2073600,
+   "unit": "rays",
+   "precision": "float",
+   "contender": "tinybvh",
+   "configuration": {
+    "name": "BVH8_CPU",
+    "params": {
+     "layout": "BVH8_CPU"
+    }
+   },
+   "baseline": false,
+   "build_ms": [
+    {
+     "threads": 1,
+     "median": 14.8401,
+     "min": 14.6795,
+     "max": 14.9182
+    },
+    {
+     "threads": 24,
+     "median": 6.60763,
+     "min": 6.255,
+     "max": 7.33631
+    }
+   ],
+   "throughput": [
+    {
+     "threads": 1,
+     "median": 10744100.0,
+     "min": 10680800.0,
+     "max": 10752700.0
+    },
+    {
+     "threads": 24,
+     "median": 144183000.0,
+     "min": 143447000.0,
+     "max": 157985000.0
+    }
+   ],
+   "memory_bytes": null,
+   "answers": {
+    "status": "ok",
+    "checks": [
+     {
+      "reference": "brute-force",
+      "checked": 10000,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     },
+     {
+      "reference": "tinybvh BVH",
+      "checked": 2073600,
+      "mismatches": 0,
+      "unexplained": 0,
+      "explained": {}
+     }
+    ]
+   }
+  }
+ ]
+}
