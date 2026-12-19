@@ -1,0 +1,34 @@
+EBGeometry
+==========
+
+`EBGeometry <https://ebgeometry.github.io/EBGeometry/>`__: a header-only C++17 library, with no dependencies, for signed distances, BVHs, CSG and ray tracing on CPUs and GPUs (CUDA and HIP). It answers every query here about any solid it can describe: meshes, point and sphere clouds, analytic shapes, and their combinations through CSG, transforms and blends, with the same code on the host and on a device.
+
+**Configurations.** Its default configuration in every task, the baseline the others are compared with (a BVH with branching factor 4 and SIMD width 4, as on a GPU), and the one tuned to the host's SIMD width where it differs. For nearest neighbors, also PointCloudHashGrid and the batch query.
+
+Nearest neighbors
+-----------------
+
+See the full comparison: :doc:`../comparisons/nearest-neighbor`.
+
+.. raw:: html
+
+   <div class="bench-comparison" data-benchmark="nearest-neighbor" data-contender="EBGeometry"></div>
+
+Closest point on a mesh
+-----------------------
+
+See the full comparison: :doc:`../comparisons/closest-point`.
+
+.. raw:: html
+
+   <div class="bench-comparison" data-benchmark="closest-point" data-contender="EBGeometry"></div>
+
+Closest-hit rays
+----------------
+
+See the full comparison: :doc:`../comparisons/closest-hit`.
+
+.. raw:: html
+
+   <div class="bench-comparison" data-benchmark="closest-hit" data-contender="EBGeometry"></div>
+

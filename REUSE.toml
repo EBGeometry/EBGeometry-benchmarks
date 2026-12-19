@@ -36,3 +36,9 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 path = "results/**"
 SPDX-FileCopyrightText = "The contributors of the results, named in each file or by its pull request"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# The site's pages and stylesheets (the theme's stylesheet is EBGeometry's own, by the same authors).
+[[annotations]]
+path = ["Site/**/*.rst", "Site/requirements.txt", "Site/_static/my_theme.css"]
+SPDX-FileCopyrightText = "2026 Robert Marskar <robert.marskar@sintef.no>"
+SPDX-License-Identifier = "GPL-3.0-or-later"

@@ -1,0 +1,586 @@
+// SPDX-FileCopyrightText: 2026 Robert Marskar <robert.marskar@sintef.no>
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The benchmark site's charts and tables, drawn from the data generate.py writes (_static/generated/data.js).
+// Each page holds placeholders that this fills in:
+//   <div class="bench-grid">                       the landing page's grid of tasks against libraries
+//   <div class="bench-comparison" data-benchmark="closest-point" [data-contender="fcpw"]>
+//                                                  a task's filters, dot plot and table
+//   <div class="bench-machines">                   the index of machines
+//   <div class="bench-machine" data-machine="id">  one machine's page
+// A comparison is always within one run: each configuration's throughput over the baseline's (EBGeometry's
+// default configuration) on the same machine, in the same run, at the same thread count.
+
+(function () {
+  "use strict";
+
+  const STATIC = new URL(".", document.currentScript.src);
+  const ROOT = new URL("..", STATIC);
+
+  const TASKS = {
+    "nearest-neighbor": { title: "Nearest neighbors", page: "comparisons/nearest-neighbor.html" },
+    "closest-point": { title: "Closest point on a mesh", page: "comparisons/closest-point.html" },
+    "closest-hit": { title: "Closest-hit rays", page: "comparisons/closest-hit.html" },
+  };
+
+  const VENDORS = { GenuineIntel: "Intel", AuthenticAMD: "AMD", Apple: "Apple" };
+
+  // ------------------------------------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------------------------------------
+
+  function el(tag, attrs, ...children) {
+    const svg = ["svg", "g", "line", "circle", "text", "rect", "title", "a"].includes(tag) && attrs && attrs._svg;
+    const e = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "_svg" || v === undefined || v === null) continue;
+      if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+
+    for (const c of children.flat()) {
+      if (c !== null && c !== undefined) e.append(c);
+    }
+
+    return e;
+  }
+
+  const S = (tag, attrs, ...children) => el(tag, Object.assign({ _svg: true }, attrs), ...children);
+
+  function median(xs) {
+    if (!xs.length) return null;
+    const s = [...xs].sort((a, b) => a - b);
+    const n = s.length;
+    return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
+  }
+
+  function rate(x) {
+    if (x === null || x === undefined) return "–";
+    if (x >= 1e9) return (x * 1e-9).toFixed(2) + " G/s";
+    if (x >= 1e6) return (x * 1e-6).toFixed(2) + " M/s";
+    return (x * 1e-3).toFixed(1) + " k/s";
+  }
+
+  const ratio = (x) => (x === null || x === undefined ? "–" : x.toFixed(2) + "×");
+
+  function vendor(run) {
+    const v = VENDORS[run.cpu.vendor];
+    if (v) return v;
+    if (/arm|aarch64/i.test(run.cpu.arch)) return "Arm";
+    return "Other";
+  }
+
+  function versionCompare(a, b) {
+    const pa = a.replace(/^v/, "").split(".").map(Number);
+    const pb = b.replace(/^v/, "").split(".").map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d;
+    }
+    return 0;
+  }
+
+  const machineLink = (id) => new URL("machines/m/" + id + ".html", ROOT).href;
+  const machineName = (run) => run.label || run.cpu.model;
+  const configName = (r) => r.contender + " · " + r.configuration;
+  const groupKey = (r) => [r.run, r.benchmark, r.input, r.query, r.precision].join("|");
+
+  function rateOf(r, threads) {
+    return threads === "1" ? r.rate1 : r.rateN;
+  }
+
+  // Every result's ratio to the baseline of its own run and group, at the given thread setting.
+  function withRatios(data, results, threads) {
+    const base = new Map();
+
+    for (const r of data.results) {
+      if (r.baseline) base.set(groupKey(r), r);
+    }
+
+    return results.map((r) => {
+      const b = base.get(groupKey(r));
+      const x = rateOf(r, threads);
+      const y = b ? rateOf(b, threads) : null;
+      return Object.assign({ ratio: x && y && r.status !== "fail" ? x / y : null }, r);
+    });
+  }
+
+  function empty(text) {
+    return el("p", { class: "bench-empty", text: text });
+  }
+
+  // generated/data.js, loaded before this script, sets window.BENCH_DATA.
+  function loadData() {
+    return window.BENCH_DATA ? Promise.resolve(window.BENCH_DATA) : Promise.reject("generated/data.js is missing");
+  }
+
+  // ------------------------------------------------------------------------------------------------
+  // The landing page's grid
+  // ------------------------------------------------------------------------------------------------
+
+  function grid(node, data) {
+    const suite = data.suites[data.suites.length - 1];
+    const results = withRatios(
+      data,
+      data.results.filter((r) => data.runs[r.run].suite === suite),
+      "all"
+    );
+    const contenders = [...new Set(results.filter((r) => r.contender !== "EBGeometry").map((r) => r.contender))].sort();
+
+    if (!results.length) {
+      node.append(empty("No results yet. Run the suite and contribute yours: see Contribute."));
+      return;
+    }
+
+    // One row per library, one column per task: narrow enough for any page width.
+    const tasks = Object.entries(TASKS);
+    const head = el("tr", null, el("th", { text: "" }), tasks.map(([, info]) => el("th", null, el("a", { href: new URL(info.page, ROOT).href, text: info.title }))));
+    const rows = contenders.map((c) => {
+      const cells = tasks.map(([task, info]) => {
+        // Per run and group, the library's best configuration; then the median over them.
+        const best = new Map();
+        const machines = new Set();
+
+        for (const r of results) {
+          if (r.benchmark !== task || r.contender !== c || r.ratio === null) continue;
+          const k = groupKey(r);
+          best.set(k, Math.max(best.get(k) || 0, r.ratio));
+          machines.add(data.runs[r.run].machine);
+        }
+
+        if (!best.size) return el("td", { class: "bench-na", text: "" });
+
+        const m = median([...best.values()]);
+        return el(
+          "td",
+          { class: "bench-cell" },
+          el("a", { href: new URL(info.page, ROOT).href, text: ratio(m) }),
+          el("span", { class: "bench-small", text: " " + machines.size + (machines.size === 1 ? " machine" : " machines") })
+        );
+      });
+      return el("tr", null, el("th", { text: c }), cells);
+    });
+
+    node.append(
+      el("table", { class: "bench-table bench-gridtable" }, el("thead", null, head), el("tbody", null, rows)),
+      el("p", {
+        class: "bench-small",
+        text:
+          "Each cell: the library's speed relative to EBGeometry's default configuration on the same machine, " +
+          "on every thread, at its best configuration; the median over every machine, input and query of suite " +
+          suite +
+          ". Above 1× the library is faster.",
+      })
+    );
+  }
+
+  // ------------------------------------------------------------------------------------------------
+  // A comparison: filters, dot plot, table
+  // ------------------------------------------------------------------------------------------------
+
+  function comparison(node, data, index) {
+    const task = node.dataset.benchmark;
+    const only = node.dataset.contender || null;
+    const prefix = index ? "c" + index + "." : "";
+    const all = data.results.filter((r) => r.benchmark === task);
+
+    if (!all.length) {
+      node.append(empty("No results yet for this comparison."));
+      return;
+    }
+
+    const runs = data.runs;
+    const values = (f) => [...new Set(all.map(f))];
+    const ebgVersions = values((r) => runs[r.run].ebgeometry).sort(versionCompare);
+
+    const filters = {
+      suite: { label: "Suite", options: values((r) => runs[r.run].suite).sort(versionCompare).reverse() },
+      ebg: { label: "EBGeometry", options: ebgVersions.slice().reverse() },
+      input: { label: "Input", options: values((r) => r.input) },
+      query: { label: "Query", options: values((r) => r.query) },
+      precision: { label: "Precision", options: values((r) => r.precision) },
+      threads: { label: "Threads", options: ["all", "1"] },
+      vendor: { label: "CPU", options: ["any"].concat(values((r) => vendor(runs[r.run])).sort()) },
+      isa: { label: "Instruction set", options: ["any", "avx512f", "avx2", "neon"] },
+      gpu: { label: "GPU", options: ["any"].concat(values((r) => (runs[r.run].gpus[0] || {}).name || "none").sort()) },
+    };
+
+    // The state, from the page's address (so that a filtered view can be linked) or the defaults.
+    const state = {};
+    const hash = new URLSearchParams(location.hash.slice(1));
+
+    for (const [k, f] of Object.entries(filters)) {
+      const v = hash.get(prefix + k);
+      state[k] = f.options.includes(v) ? v : f.options[0];
+    }
+
+    const bar = el("div", { class: "bench-filters" });
+    const plot = el("div", { class: "bench-plot" });
+    const table = el("div", { class: "bench-tablewrap" });
+    const count = el("span", { class: "bench-count" });
+    const share = el("a", { class: "bench-share", href: "#", text: "link to this view" });
+
+    for (const [k, f] of Object.entries(filters)) {
+      if (f.options.length < 2 && k !== "threads") continue;
+      const select = el(
+        "select",
+        {
+          onchange: (e) => {
+            state[k] = e.target.value;
+            draw();
+          },
+        },
+        f.options.map((o) => el("option", { value: o, text: o }))
+      );
+      select.value = state[k];
+      bar.append(el("label", null, el("span", { text: f.label }), select));
+    }
+
+    bar.append(count, share);
+    node.append(bar, plot, table);
+
+    function draw() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      for (const k of Object.keys(filters)) params.set(prefix + k, state[k]);
+      share.href = "#" + params.toString();
+
+      const chosen = all.filter((r) => {
+        const run = runs[r.run];
+        return (
+          run.suite === state.suite &&
+          run.ebgeometry === state.ebg &&
+          r.input === state.input &&
+          r.query === state.query &&
+          r.precision === state.precision &&
+          (state.vendor === "any" || vendor(run) === state.vendor) &&
+          (state.isa === "any" || (run.cpu.isa || []).includes(state.isa.replace("_", "."))) &&
+          (state.gpu === "any" || ((run.gpus[0] || {}).name || "none") === state.gpu)
+        );
+      });
+      const rs = withRatios(data, chosen, state.threads);
+      const machines = new Set(rs.map((r) => runs[r.run].machine));
+      count.textContent = machines.size + (machines.size === 1 ? " machine" : " machines");
+
+      plot.replaceChildren();
+      table.replaceChildren();
+
+      if (!rs.length) {
+        plot.append(empty("No results for this selection."));
+        return;
+      }
+
+      const rows = new Map();
+
+      for (const r of rs) {
+        if (only && r.contender !== only && !r.baseline) continue;
+        const k = configName(r);
+        if (!rows.has(k)) rows.set(k, []);
+        rows.get(k).push(r);
+      }
+
+      drawPlot(plot, [...rows.entries()].filter(([, v]) => !v[0].baseline), runs);
+      drawTable(table, [...rows.entries()], runs, state.threads);
+    }
+
+    draw();
+  }
+
+  function drawPlot(node, rows, runs) {
+    if (!rows.length) return;
+
+    const ratios = rows.flatMap(([, v]) => v.map((r) => r.ratio)).filter((x) => x);
+    let lo = Math.log2(Math.min(0.25, ...ratios.map((x) => x / 1.2)));
+    let hi = Math.log2(Math.max(4, ...ratios.map((x) => x * 1.2)));
+    lo = Math.floor(lo);
+    hi = Math.ceil(hi);
+
+    const W = 820, left = 330, right = 20, rowH = 30, top = 28;
+    const H = top + rows.length * rowH + 30;
+    const x = (v) => left + ((Math.log2(v) - lo) / (hi - lo)) * (W - left - right);
+    const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "bench-svg", role: "img" });
+
+    for (let e = lo; e <= hi; e++) {
+      const v = Math.pow(2, e);
+      svg.append(
+        S("line", { x1: x(v), x2: x(v), y1: top - 6, y2: H - 26, class: e === 0 ? "bench-axis-one" : "bench-axis" }),
+        S("text", { x: x(v), y: H - 10, class: "bench-tick", "text-anchor": "middle", text: v >= 1 ? v + "×" : "1/" + 1 / v + "×" })
+      );
+    }
+
+    svg.append(
+      S("text", { x: x(1), y: 14, class: "bench-tick", "text-anchor": "middle", text: "EBGeometry (default) = 1×" })
+    );
+
+    rows.forEach(([name, rs], i) => {
+      const y = top + i * rowH + rowH / 2;
+      svg.append(S("text", { x: left - 10, y: y + 4, class: "bench-label", "text-anchor": "end", text: name }));
+      svg.append(S("line", { x1: left, x2: W - right, y1: y, y2: y, class: "bench-row" }));
+
+      const valid = rs.filter((r) => r.ratio);
+      valid.forEach((r, j) => {
+        const run = runs[r.run];
+        const jitter = ((j * 37) % 9) - 4; // a fixed spread, so that equal values stay visible
+        const tip =
+          `${machineName(run)}\n${run.build.compiler.id} ${run.build.compiler.version}, ${run.date.slice(0, 10)}\n` +
+          `${ratio(r.ratio)} of EBGeometry's throughput`;
+        svg.append(
+          S(
+            "a",
+            { href: machineLink(run.machine) },
+            S("circle", { cx: x(r.ratio), cy: y + jitter, r: 5, class: "bench-dot bench-v-" + vendor(run).toLowerCase() }, S("title", { text: tip }))
+          )
+        );
+      });
+
+      const m = median(valid.map((r) => r.ratio));
+      if (m) {
+        svg.append(S("line", { x1: x(m), x2: x(m), y1: y - 11, y2: y + 11, class: "bench-median" }));
+      }
+    });
+
+    const legend = el(
+      "div",
+      { class: "bench-legend" },
+      ["Intel", "AMD", "Apple", "Arm", "Other"].map((v) =>
+        el("span", null, el("i", { class: "bench-key bench-v-" + v.toLowerCase() }), v)
+      ),
+      el("span", null, el("i", { class: "bench-key bench-key-median" }), "median over machines"),
+      el("span", { class: "bench-small", text: "Hover a dot for the machine; click it for its page." })
+    );
+
+    node.append(svg, legend);
+  }
+
+  function drawTable(node, rows, runs, threads) {
+    const head = el(
+      "tr",
+      null,
+      ["Library · configuration", "Machines", "vs EBGeometry", "Throughput", "Build", "Answers"].map((h) =>
+        el("th", { text: h })
+      )
+    );
+    const body = rows.map(([name, rs]) => {
+      const ok = rs.filter((r) => r.status !== "fail");
+      const ratios = ok.map((r) => r.ratio).filter((x) => x);
+      const statuses = ["ok", "explained", "fail"]
+        .map((s) => [s, rs.filter((r) => r.status === s).length])
+        .filter(([, n]) => n)
+        .map(([s, n]) => n + " " + s)
+        .join(", ");
+      const spread = ratios.length > 1 ? " (" + ratio(Math.min(...ratios)) + "–" + ratio(Math.max(...ratios)) + ")" : "";
+      const oneThreadOnly = !rs[0].baseline && !ratios.length && ok.some((r) => r.rate1) && threads !== "1";
+      const builds = ok.map((r) => r.build_ms).filter((x) => x !== null);
+
+      return el(
+        "tr",
+        { class: rs[0].baseline ? "bench-baseline" : null },
+        el("td", { text: name + (rs[0].baseline ? " (baseline)" : "") }),
+        el("td", { text: String(new Set(rs.map((r) => runs[r.run].machine)).size) }),
+        el("td", { text: rs[0].baseline ? "1.00×" : oneThreadOnly ? "1 thread only" : ratio(median(ratios)) + spread }),
+        el("td", { text: rate(median(ok.map((r) => rateOf(r, threads)).filter((x) => x))) }),
+        el("td", { text: builds.length ? median(builds).toFixed(1) + " ms" : "–" }),
+        el("td", { class: rs.some((r) => r.status === "fail") ? "bench-fail" : null, text: statuses })
+      );
+    });
+
+    node.append(
+      el("table", { class: "bench-table" }, el("thead", null, head), el("tbody", null, body)),
+      el("p", {
+        class: "bench-small",
+        text:
+          "Medians over the machines. Throughput is absolute, so it differs between machines; the ratio to " +
+          "EBGeometry is taken on each machine and is what is compared. Answers: ok (none differ), explained " +
+          "(only accepted differences, such as a grazing ray), fail (shown, never compared).",
+      })
+    );
+  }
+
+  // ------------------------------------------------------------------------------------------------
+  // Machines
+  // ------------------------------------------------------------------------------------------------
+
+  function latestRuns(data) {
+    const latest = new Map();
+    data.runs.forEach((run, i) => latest.set(run.machine, Object.assign({ index: i }, run)));
+    return [...latest.values()];
+  }
+
+  function machines(node, data) {
+    const rows = latestRuns(data);
+
+    if (!rows.length) {
+      node.append(empty("No machines yet."));
+      return;
+    }
+
+    const cols = [
+      ["Machine", (r) => machineName(r)],
+      ["Cores / threads", (r) => `${r.cpu.cores} / ${r.cpu.threads}`],
+      ["Memory", (r) => (r.memory_gb ? r.memory_gb + " GB" : "–")],
+      ["GPU", (r) => (r.gpus[0] || {}).name || "–"],
+      ["OS", (r) => r.os.distribution || r.os.name],
+      ["Compiler", (r) => `${r.build.compiler.id} ${r.build.compiler.version}`],
+      ["EBGeometry", (r) => r.ebgeometry],
+      ["Date", (r) => r.date.slice(0, 10)],
+      ["Contributor", (r) => r.github || "–"],
+    ];
+    let sortCol = 7, sortDir = -1, query = "";
+    const search = el("input", {
+      type: "search",
+      placeholder: "Filter machines…",
+      oninput: (e) => {
+        query = e.target.value.toLowerCase();
+        draw();
+      },
+    });
+    const tableNode = el("div");
+    node.append(search, tableNode);
+
+    function draw() {
+      const shown = rows
+        .filter((r) => !query || cols.some(([, f]) => String(f(r)).toLowerCase().includes(query)))
+        .sort((a, b) => String(cols[sortCol][1](a)).localeCompare(String(cols[sortCol][1](b)), undefined, { numeric: true }) * sortDir);
+      const head = el(
+        "tr",
+        null,
+        cols.map(([h], i) =>
+          el("th", {
+            class: "bench-sortable",
+            text: h + (i === sortCol ? (sortDir > 0 ? " ▲" : " ▼") : ""),
+            onclick: () => {
+              sortDir = i === sortCol ? -sortDir : 1;
+              sortCol = i;
+              draw();
+            },
+          })
+        )
+      );
+      const body = shown.map((r) =>
+        el(
+          "tr",
+          null,
+          cols.map(([, f], i) =>
+            el("td", null, i === 0 ? el("a", { href: machineLink(r.machine), text: f(r) }) : f(r))
+          )
+        )
+      );
+      tableNode.replaceChildren(el("table", { class: "bench-table" }, el("thead", null, head), el("tbody", null, body)));
+    }
+
+    draw();
+  }
+
+  function machine(node, data) {
+    const id = node.dataset.machine;
+    const its = data.runs.map((r, i) => Object.assign({ index: i }, r)).filter((r) => r.machine === id);
+
+    if (!its.length) {
+      node.append(empty("No runs of this machine."));
+      return;
+    }
+
+    let current = its[its.length - 1];
+    const details = el("div");
+    const tables = el("div");
+
+    const picker = el(
+      "select",
+      {
+        onchange: (e) => {
+          current = its[Number(e.target.value)];
+          draw();
+        },
+      },
+      its.map((r, i) => el("option", { value: i, text: `${r.date.slice(0, 10)} · EBGeometry ${r.ebgeometry} · suite ${r.suite}` }))
+    );
+    picker.value = String(its.length - 1);
+    node.append(el("div", { class: "bench-filters" }, el("label", null, el("span", { text: "Run" }), picker)), details, tables);
+
+    function draw() {
+      const r = current;
+      const cond = (r.conditions && r.conditions.before) || {};
+      const items = [
+        ["CPU", `${r.cpu.model} (${r.cpu.vendor}, ${r.cpu.arch})`],
+        ["Cores / threads", `${r.cpu.cores} / ${r.cpu.threads}${r.cpu.hybrid ? ", hybrid" : ""}`],
+        ["Instruction sets", (r.cpu.isa || []).join(", ") || "–"],
+        ["Memory", r.memory_gb ? r.memory_gb + " GB" : "–"],
+        ["GPU", r.gpus.map((g) => `${g.name} (driver ${g.driver})`).join(", ") || "–"],
+        ["OS", r.os.distribution || `${r.os.name} ${r.os.release}`],
+        ["Compiler", `${r.build.compiler.id} ${r.build.compiler.version}, ${r.build.flags}`],
+        ["Libraries", Object.entries(r.libraries).map(([k, v]) => `${k} ${v.version}`).join(", ")],
+        ["Run", `${r.date}, ${r.threads} threads, load ${cond.load ?? "?"}, governor ${cond.governor ?? "?"}`],
+        ["Contributor", r.github || "–"],
+        ["File", r.file],
+      ];
+      details.replaceChildren(el("dl", { class: "bench-details" }, items.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
+
+      const results = withRatios(data, data.results.filter((x) => x.run === r.index), "all");
+      const groups = new Map();
+
+      for (const x of results) {
+        const k = [x.benchmark, x.input, x.query, x.precision].join(" · ");
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(x);
+      }
+
+      tables.replaceChildren(
+        ...[...groups.entries()].map(([k, xs]) =>
+          el(
+            "div",
+            null,
+            el("h3", { text: k }),
+            el(
+              "table",
+              { class: "bench-table" },
+              el(
+                "thead",
+                null,
+                el("tr", null, ["Library · configuration", "Build", "1 thread", r.threads + " threads", "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
+              ),
+              el(
+                "tbody",
+                null,
+                xs.map((x) =>
+                  el(
+                    "tr",
+                    { class: x.baseline ? "bench-baseline" : null },
+                    el("td", { text: configName(x) + (x.baseline ? " (baseline)" : "") }),
+                    el("td", { text: x.build_ms !== null ? x.build_ms.toFixed(1) + " ms" : "–" }),
+                    el("td", { text: rate(x.rate1) }),
+                    el("td", { text: rate(x.rateN) }),
+                    el("td", { text: x.baseline ? "1.00×" : ratio(x.ratio) }),
+                    el("td", { class: x.status === "fail" ? "bench-fail" : null, text: x.status })
+                  )
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    draw();
+  }
+
+  // ------------------------------------------------------------------------------------------------
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const nodes = document.querySelectorAll(".bench-grid, .bench-comparison, .bench-machines, .bench-machine");
+    if (!nodes.length) return;
+
+    loadData()
+      .then((data) => {
+        let comparisons = 0;
+        nodes.forEach((n) => {
+          if (n.classList.contains("bench-grid")) grid(n, data);
+          else if (n.classList.contains("bench-comparison")) comparison(n, data, comparisons++);
+          else if (n.classList.contains("bench-machines")) machines(n, data);
+          else machine(n, data);
+        });
+      })
+      .catch((e) => nodes.forEach((n) => n.append(empty("The results could not be loaded: " + e))));
+  });
+})();

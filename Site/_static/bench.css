@@ -1,0 +1,198 @@
+/* SPDX-FileCopyrightText: 2026 Robert Marskar <robert.marskar@sintef.no>
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The benchmark site's charts and tables (bench.js), in the theme's colors so that dark mode works. */
+
+:root {
+    --bench-intel: #0068b5;
+    --bench-amd: #d9282f;
+    --bench-apple: #8e8e93;
+    --bench-arm: #00a3a3;
+    --bench-other: #9a6dd7;
+}
+html.dark {
+    --bench-intel: #4da3ff;
+    --bench-amd: #ff6b6b;
+    --bench-apple: #c7c7cc;
+    --bench-arm: #3fd0d0;
+    --bench-other: #b794f4;
+}
+
+.bench-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6em 1em;
+    align-items: end;
+    margin: 1em 0;
+}
+.bench-filters label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8em;
+    color: var(--sy-c-light);
+}
+.bench-filters select,
+.bench-machines input {
+    font-size: 1.1em;
+    padding: 0.2em 0.4em;
+    color: var(--sy-c-text);
+    background: var(--sy-c-surface, transparent);
+    border: 1px solid var(--sy-c-border, #8888);
+    border-radius: 4px;
+}
+.bench-machines input {
+    width: 100%;
+    max-width: 24em;
+    margin-bottom: 0.8em;
+    font-size: 0.95em;
+}
+.bench-count,
+.bench-share {
+    font-size: 0.85em;
+}
+.bench-count {
+    color: var(--sy-c-light);
+}
+
+.bench-svg {
+    width: 100%;
+    height: auto;
+    font-size: 13px;
+}
+.bench-axis {
+    stroke: var(--sy-c-border, #8884);
+    stroke-width: 1;
+}
+.bench-axis-one {
+    stroke: var(--sy-c-text);
+    stroke-width: 1.5;
+}
+.bench-row {
+    stroke: var(--sy-c-border, #8882);
+    stroke-dasharray: 2 4;
+}
+.bench-tick,
+.bench-label {
+    fill: var(--sy-c-text);
+}
+.bench-tick {
+    fill: var(--sy-c-light);
+}
+.bench-median {
+    stroke: var(--sy-c-text);
+    stroke-width: 3;
+}
+.bench-dot {
+    fill-opacity: 0.85;
+    stroke: var(--sy-c-background, #fff);
+    stroke-width: 1;
+}
+.bench-dot:hover {
+    fill-opacity: 1;
+    stroke: var(--sy-c-text);
+}
+.bench-v-intel { fill: var(--bench-intel); background: var(--bench-intel); }
+.bench-v-amd { fill: var(--bench-amd); background: var(--bench-amd); }
+.bench-v-apple { fill: var(--bench-apple); background: var(--bench-apple); }
+.bench-v-arm { fill: var(--bench-arm); background: var(--bench-arm); }
+.bench-v-other { fill: var(--bench-other); background: var(--bench-other); }
+
+.bench-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em 1.2em;
+    font-size: 0.85em;
+    margin: 0.3em 0 1em 0;
+}
+.bench-key {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 50%;
+    margin-right: 0.35em;
+    vertical-align: -0.05em;
+}
+.bench-key-median {
+    width: 0.25em;
+    border-radius: 0;
+    background: var(--sy-c-text);
+}
+
+.bench-tablewrap,
+.bench-machines,
+.bench-machine {
+    overflow-x: auto;
+}
+.bench-table {
+    border-collapse: collapse;
+    font-size: 0.85em;
+    margin: 0.5em 0;
+}
+.bench-table th,
+.bench-table td {
+    padding: 0.3em 0.5em;
+    border-bottom: 1px solid var(--sy-c-border, #8884);
+    text-align: left;
+    white-space: nowrap;
+}
+.bench-table td:not(:first-child) {
+    text-align: right;
+}
+.bench-sortable {
+    cursor: pointer;
+}
+.bench-baseline td {
+    font-weight: 600;
+}
+.bench-fail {
+    color: var(--bench-amd);
+}
+.bench-gridtable td a {
+    font-weight: 700;
+}
+.bench-na {
+    color: var(--sy-c-light);
+}
+.bench-small {
+    font-size: 0.8em;
+    color: var(--sy-c-light);
+}
+.bench-empty {
+    font-style: italic;
+    color: var(--sy-c-light);
+}
+.bench-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.2em 1em;
+    font-size: 0.9em;
+}
+.bench-details dt {
+    color: var(--sy-c-light);
+}
+.bench-details dd {
+    margin: 0;
+}
+
+/* The capability table: compact, one line per library */
+table.bench-capabilities {
+    font-size: 0.8em;
+    width: 100%;
+}
+table.bench-capabilities td,
+table.bench-capabilities th {
+    padding: 0.35em 0.6em;
+    vertical-align: middle;
+}
+table.bench-capabilities td {
+    text-align: center;
+}
+.bench-tablewrap,
+.bench-grid,
+.bench-machines,
+.bench-machine {
+    scrollbar-color: var(--sy-c-border, #8888) transparent;
+}
+.bench-grid {
+    overflow-x: auto;
+}

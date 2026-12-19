@@ -88,6 +88,19 @@ account out. To have results removed, open an issue or a pull request that delet
 Contributed results are published under [CC-BY-4.0](LICENSES/CC-BY-4.0.txt): anyone may reuse them, naming
 where they come from.
 
+The site
+--------
+
+The results are published at https://ebgeometry.github.io/EBGeometry-benchmarks/, generated from
+`results/` by `.github/workflows/site.yml` on every push to `main`. It is a Sphinx site (`Site/`) with
+EBGeometry's theme; the charts and tables are drawn in the browser from the data `Site/generate.py` writes. To
+build it locally, with your own results shown beside the contributed ones:
+
+```bash
+python3 -m pip install -r Site/requirements.txt
+BENCH_EXTRA_RESULTS=build/results/<file>.json sphinx-build -E Site Site/_build/html
+```
+
 Keeping EBGeometry up to date
 ------------------------------
 

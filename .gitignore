@@ -2,3 +2,6 @@
 *.o
 build/
 __pycache__/
+Site/_build/
+Site/_static/generated/
+Site/machines/m/

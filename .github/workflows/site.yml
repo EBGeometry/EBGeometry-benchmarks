@@ -1,0 +1,61 @@
+name: Site
+
+# Builds the benchmark site (Site/, Sphinx with EBGeometry's theme) from the contributed results, and publishes it on
+# GitHub Pages from main. On a pull request it builds the site and keeps it as an artifact to look at, so that a
+# contributor or a reviewer sees how new results show before they are merged.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sphinx and the theme
+        run: python3 -m pip install -r Site/requirements.txt
+
+      - name: Build
+        run: sphinx-build -W -E Site Site/_build/html
+
+      - name: Keep the site (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: Site/_build/html
+
+      - name: Upload for Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: Site/_build/html
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
