@@ -305,10 +305,16 @@ def cmd_run(args):
     build_dir = os.path.abspath(args.build)
     binaries = os.path.join(build_dir, "bin")
     programs = [p for p in PROGRAMS if not args.only or p in args.only.split(",")]
-    missing = [p for p in programs if not os.path.isfile(os.path.join(binaries, p + (".exe" if os.name == "nt" else "")))]
+    exe = ".exe" if os.name == "nt" else ""
+    missing = [p for p in programs if not os.path.isfile(os.path.join(binaries, p + exe))]
 
+    # A benchmark whose comparison library is not checked out is not built (CMake says so); the others still run.
     if missing:
-        fail(f"not built: {', '.join(missing)}. Build first: cmake -S . -B build && cmake --build build --parallel")
+        print(f"Not built, so not run: {', '.join(missing)} (see the CMake configure output for why).\n")
+        programs = [p for p in programs if p not in missing]
+
+    if not programs:
+        fail("no benchmark is built. Build first: cmake -S . -B build && cmake --build build --parallel")
 
     threads = args.threads or os.cpu_count()
     before = conditions()
