@@ -119,6 +119,15 @@ checks every file under `results/`. A failure means a benchmark stopped building
 that disagree, against the pinned EBGeometry release, or that a results file cannot be accepted; the
 timings of a shared runner are not results.
 
+Thank you
+---------
+
+Every library compared here is excellent work, shared freely by its authors: nanoflann (Jose Luis Blanco-Claraco,
+from FLANN by Marius Muja and David G. Lowe), picoflann (rmsalinas), kd3 (KaruroChori), fcpw (Rohan Sawhney),
+TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen) and tinybvh (Jacco Bikker). They are here
+because they are among the best at what they do. Their maintainers are welcome to correct how each is configured
+or described: open an issue or a pull request.
+
 License
 -------
 

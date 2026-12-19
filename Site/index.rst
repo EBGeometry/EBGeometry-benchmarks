@@ -87,6 +87,32 @@ fcpw, which needs Eigen.
      -
      - ✓
 
+Thank you
+---------
+
+Every library on this site is excellent work, shared freely by people who put years into it. We compare with
+them because they are among the best at what they do: each is a reference point that keeps EBGeometry honest, and
+several taught us how a query can be done well. Where one of them is faster, that is worth knowing, and where
+EBGeometry keeps up, it is because the bar they set is high. If you need what one of them does, use it, and thank
+its authors.
+
+* `nanoflann <https://github.com/jlblancoc/nanoflann>`__, by Jose Luis Blanco-Claraco, from FLANN by Marius Muja
+  and David G. Lowe: a k-d tree widely used in robotics and point-cloud processing.
+* `picoflann <https://github.com/rmsalinas/picoflann>`__, by `rmsalinas <https://github.com/rmsalinas>`__: a k-d
+  tree in one small header.
+* `kd3 <https://github.com/KaruroChori/kd3>`__, by `KaruroChori <https://github.com/KaruroChori>`__: a k-d tree
+  laid out for SIMD from the start.
+* `fcpw <https://github.com/rohan-sawhney/fcpw>`__, by Rohan Sawhney: fast closest points and rays, on CPUs and
+  GPUs, built for walk-on-spheres solvers that need these queries many times over.
+* `TriangleMeshDistance <https://github.com/InteractiveComputerGraphics/TriangleMeshDistance>`__, by José Antonio
+  Fernández Fernández (Interactive Computer Graphics, RWTH Aachen): the signed distance to a mesh, done carefully
+  and simply.
+* `tinybvh <https://github.com/jbikker/tinybvh>`__, by Jacco Bikker: state-of-the-art BVHs for ray tracing, on CPUs
+  and GPUs, with a teacher's care for clarity.
+
+The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
+pull request.
+
 .. toctree::
    :caption: About
    :maxdepth: 1

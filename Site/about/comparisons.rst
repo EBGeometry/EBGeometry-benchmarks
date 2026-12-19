@@ -1,6 +1,10 @@
 How the comparisons work
 ========================
 
+The comparisons are not a scoreboard. Each library here is excellent work, and the point of measuring EBGeometry
+beside them is to know where it stands, fairly, on the queries they share. A comparison is only worth having if
+every library in it is used as its authors intend, so the rules below are what each comparison follows.
+
 **The same work for every library.** Each benchmark gives every library the same input (generated from a fixed
 random sequence, or read once from a public mesh) and the same queries, in the same order, at the same
 precision. Each library builds its own structure, as its documentation describes; converting the input to its
