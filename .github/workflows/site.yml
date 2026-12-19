@@ -1,13 +1,10 @@
 name: Site
 
-# Builds the benchmark site (Site/, Sphinx with EBGeometry's theme) from the contributed results, and publishes it on
-# GitHub Pages from main. On a pull request it builds the site and keeps it as an artifact to look at, so that a
-# contributor or a reviewer sees how new results show before they are merged.
+# Publishes the benchmark site (Site/, Sphinx with EBGeometry's theme), built from the contributed results, on GitHub
+# Pages from main. Pull requests build it in CI.yml's Site job, which keeps it as an artifact to look at.
 
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -36,21 +33,12 @@ jobs:
       - name: Build
         run: sphinx-build -W -E Site Site/_build/html
 
-      - name: Keep the site (pull requests)
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: Site/_build/html
-
       - name: Upload for Pages
-        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: Site/_build/html
 
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     environment:
