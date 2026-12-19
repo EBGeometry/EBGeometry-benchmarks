@@ -15,6 +15,8 @@ path = [
   ".gitmodules",
   "README.md",
   "**/README.md",
+  "Docs/*.md",
+  "VERSION",
   ".clang-format",
   ".pre-commit-config.yaml",
   "CLAUDE.md",
@@ -27,3 +29,10 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 path = ".github/**"
 SPDX-FileCopyrightText = "2026 Robert Marskar <robert.marskar@sintef.no>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Contributed results are data, licensed for reuse with attribution. Each file's copyright stays with its
+# contributor.
+[[annotations]]
+path = "results/**"
+SPDX-FileCopyrightText = "The contributors of the results, named in each file or by its pull request"
+SPDX-License-Identifier = "CC-BY-4.0"

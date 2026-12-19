@@ -1,17 +1,29 @@
 MeshSDF
 =======
 
-Closest-point queries against a triangle mesh (armadillo, ~100k triangles) — the task
-EBGeometry's `TriMeshSDF`, [fcpw](https://github.com/rohan-sawhney/fcpw), and
-[TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance) are all
-built for. The mesh is parsed once; each library then builds its own structure over the same
-triangles and answers the same queries.
+The distance from a point to a triangle mesh (the closest point on its surface): EBGeometry's
+`TriMeshSDF` against [fcpw](https://github.com/rohan-sawhney/fcpw) and
+[TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance).
 
-Building
---------
+The same work for every library:
 
-Requires the mesh submodule, `fcpw` (Enoki is vendored inside fcpw; Eigen is a nested submodule),
-and `TriangleMeshDistance`:
+* One triangle list, read once by EBGeometry's reader; each library builds its own structure from it,
+  converting it to its own input format as part of its build.
+* Two query sets of 200,000 points each (10,000 with `--quick`), from a fixed random sequence:
+  **closest-point-box**, uniform in the mesh's box grown by half its size, and **closest-point-shell**,
+  within 1% of the box's diagonal of the surface, where the structures do the most work.
+* Queries run on one thread, then on every thread; builds on one thread.
+
+Precision groups: fcpw works in float, with its Enoki CPU vectorization (`FCPW_USE_ENOKI`) at the
+instruction set's width (`FCPW_SIMD_WIDTH`: 16 with AVX-512, 8 with AVX2, 4 otherwise, chosen by the CMake
+build); TriangleMeshDistance works in double, scalar. EBGeometry runs in both, with its default branching
+factor and width (the baseline) and, where it differs, the host's SIMD width. EBGeometry computes a signed
+distance, which is what it is for; the others, and the comparison, use the unsigned distance. Every
+library's distances are checked against a double-precision brute force over every triangle, on 1,000
+queries per set.
+
+The default mesh is the armadillo of `common-3d-test-models` (99,976 triangles); `--mesh FILE` takes
+another. Needs the `fcpw`, `TriangleMeshDistance` and `common-3d-test-models` submodules:
 
 ```bash
 git -C .. submodule update --init Submodules/fcpw Submodules/common-3d-test-models Submodules/TriangleMeshDistance
@@ -19,28 +31,4 @@ git -C ../Submodules/fcpw submodule update --init deps/eigen   # Eigen only (ski
 ```
 
 It is built with the others from the repository's top level (see the top-level `README.md`) and runs as
-`build/bin/MeshSDF`; an argument names another mesh file. fcpw is built with its **Enoki CPU
-vectorization** (`FCPW_USE_ENOKI`, vectorized MBVH), the same SIMD fast path `TriMeshSDF` uses, at the
-width of the instruction set compiled for (`FCPW_SIMD_WIDTH`: 16 with AVX-512, 8 with AVX2, 4 otherwise,
-chosen by the CMake build).
-
-Every result is cross-checked against the other two libraries so a wrong answer shows up as a
-mismatch — correctness is the part that transfers across machines even when the timings do not.
-
-Representative result (one machine, 100k queries — illustrative, numbers vary widely across
-machines, compilers, and ISAs; re-run rather than quote)
------------------------------------------------------------
-
-```
-Method                  Build(ms)   Query(us/query)
-TriMeshSDF                  ~63          2.6
-fcpw (Enoki)                ~46          3.5
-TriangleMeshDistance       ~115         10.5
-```
-
-- fcpw's `findClosestPoint` returns the *unsigned* closest point.
-- **TriangleMeshDistance** is a header-only, **double-precision, scalar** (non-SIMD) signed-distance
-  library — so its query runs in double and is not a same-precision comparison; it is included as a
-  widely-used point of reference.
-- `TriMeshSDF` and TriangleMeshDistance compute the *signed* distance (their purpose); the comparison
-  is on unsigned closest-surface distance, and the cross-check confirms all three agree.
+`build/bin/MeshSDF` (`--help` for the options).

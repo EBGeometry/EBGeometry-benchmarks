@@ -68,6 +68,31 @@ public:
            (m_maxLeafGroups == DefaultMaxLeafGroups ? "" : ", leaf <= " + std::to_string(m_maxLeafGroups) + "W");
   }
 
+  std::string
+  contender() const override
+  {
+    return "EBGeometry";
+  }
+
+  std::string
+  configuration() const override
+  {
+    return std::string("TriMeshSDF") + (W == PortableW ? "" : ", host SIMD width") +
+           (m_maxLeafGroups == DefaultMaxLeafGroups ? "" : ", leaf <= " + std::to_string(m_maxLeafGroups) + "W");
+  }
+
+  std::vector<std::pair<std::string, std::string>>
+  params() const override
+  {
+    return {{"K", std::to_string(K)}, {"W", std::to_string(W)}, {"max_leaf_groups", std::to_string(m_maxLeafGroups)}};
+  }
+
+  bool
+  baseline() const override
+  {
+    return W == PortableW && m_maxLeafGroups == DefaultMaxLeafGroups;
+  }
+
   bool
   threadedBuild() const override
   {

@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The scene: one triangle soup, read once by EBGeometry's reader, in file order.
@@ -56,6 +57,23 @@ public:
   // The configuration's name, as printed in the tables.
   virtual std::string
   name() const = 0;
+
+  // For the results file: the library, its configuration's name, and the parameters that select code.
+  virtual std::string
+  contender() const = 0;
+
+  virtual std::string
+  configuration() const = 0;
+
+  virtual std::vector<std::pair<std::string, std::string>>
+  params() const = 0;
+
+  // Whether this is EBGeometry's default configuration, the one the others are compared with.
+  virtual bool
+  baseline() const
+  {
+    return false;
+  }
 
   // Whether build() can use more than one thread (tinybvh's default builds can, EBGeometry's cannot).
   virtual bool
