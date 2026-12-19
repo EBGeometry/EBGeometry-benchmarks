@@ -66,6 +66,17 @@
 
   const ratio = (x) => (x === null || x === undefined ? "–" : x.toFixed(2) + "×");
 
+  // Within 3% of EBGeometry counts as even (the repetitions' noise); beyond it, green is better, orange worse.
+  const EVEN = 0.03;
+
+  // The class of a value compared with EBGeometry's: a ratio where above 1 is better (a throughput).
+  function tone(r) {
+    if (r === null || r === undefined) return null;
+    if (r > 1 + EVEN) return "bench-better";
+    if (r < 1 - EVEN) return "bench-worse";
+    return null;
+  }
+
   function vendor(run) {
     const v = VENDORS[run.cpu.vendor];
     if (v) return v;
@@ -156,7 +167,7 @@
         const m = median([...best.values()]);
         return el(
           "td",
-          { class: "bench-cell" },
+          { class: "bench-cell " + (tone(m) || "") },
           el("a", { href: new URL(info.page, ROOT).href, text: ratio(m) }),
           el("span", { class: "bench-small", text: " " + machines.size + (machines.size === 1 ? " machine" : " machines") })
         );
@@ -172,8 +183,8 @@
           "Each cell: the library's speed relative to EBGeometry's default configuration on the same machine, " +
           "on every thread, at its best configuration; the median over every machine, input and query of suite " +
           suite +
-          ". A ratio of throughputs (queries or rays per second, where higher is better): above 1× the library is " +
-          "faster than EBGeometry, below 1× slower.",
+          ". A ratio of throughputs (queries or rays per second, higher is better): green, the library is faster " +
+          "than EBGeometry (above 1×); orange, slower (below 1×); uncolored, within 3%.",
       })
     );
   }
@@ -314,8 +325,8 @@
     hi = Math.ceil(hi);
 
     const W = 820, left = 330, right = 20, rowH = 30, top = 28;
-    const H = top + rows.length * rowH + 64;
-    const axisY = H - 46; // the tick labels; the axis title and the directions are below them
+    const H = top + rows.length * rowH + 44;
+    const axisY = H - 26; // the tick labels; the directions are below them
     const x = (v) => left + ((Math.log2(v) - lo) / (hi - lo)) * (W - left - right);
     const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, class: "bench-svg", role: "img" });
 
@@ -329,9 +340,8 @@
 
     svg.append(
       S("text", { x: x(1), y: 14, class: "bench-tick", "text-anchor": "middle", text: "EBGeometry (default) = 1×" }),
-      S("text", { x: (left + W - right) / 2, y: axisY + 20, class: "bench-label", "text-anchor": "middle", text: "Throughput relative to EBGeometry on the same machine (ratio, log scale)" }),
-      S("text", { x: left, y: axisY + 40, class: "bench-direction", "text-anchor": "start", text: "← slower than EBGeometry" }),
-      S("text", { x: W - right, y: axisY + 40, class: "bench-direction", "text-anchor": "end", text: "faster than EBGeometry →" })
+      S("text", { x: x(1) - 8, y: axisY + 20, class: "bench-direction bench-worse-fill", "text-anchor": "end", text: "slower than EBGeometry" }),
+      S("text", { x: x(1) + 8, y: axisY + 20, class: "bench-direction bench-better-fill", "text-anchor": "start", text: "faster than EBGeometry" })
     );
 
     rows.forEach(([name, rs], i) => {
@@ -340,6 +350,22 @@
       svg.append(S("line", { x1: left, x2: W - right, y1: y, y2: y, class: "bench-row" }));
 
       const valid = rs.filter((r) => r.ratio);
+      const m = median(valid.map((r) => r.ratio));
+
+      // The bar: from 1x to the median over machines, green where faster than EBGeometry, orange where slower.
+      if (m) {
+        const t = tone(m);
+        svg.append(
+          S("rect", {
+            x: Math.min(x(1), x(m)),
+            y: y - 8,
+            width: Math.max(2, Math.abs(x(m) - x(1))),
+            height: 16,
+            class: "bench-bar " + (t ? t + "-fill" : "bench-even-fill"),
+          }, S("title", { text: `${name}: ${ratio(m)} of EBGeometry's throughput (median over machines)` }))
+        );
+      }
+
       valid.forEach((r, j) => {
         const run = runs[r.run];
         const jitter = ((j * 37) % 9) - 4; // a fixed spread, so that equal values stay visible
@@ -355,33 +381,45 @@
         );
       });
 
-      const m = median(valid.map((r) => r.ratio));
-      if (m) {
-        svg.append(S("line", { x1: x(m), x2: x(m), y1: y - 11, y2: y + 11, class: "bench-median" }));
-      }
     });
 
+    const title = el(
+      "div",
+      { class: "bench-plot-title" },
+      el("strong", { text: "Throughput relative to EBGeometry, on the same machine: higher is better" }),
+      el("span", {
+        class: "bench-small",
+        text:
+          " Bars: the median over machines, green where faster than EBGeometry's default configuration, orange where " +
+          "slower (within 3%: gray). Dots: each machine. Log scale, so 2× and ½× are as far from 1×.",
+      })
+    );
     const legend = el(
       "div",
       { class: "bench-legend" },
+      el("span", { class: "bench-small", text: "Dots by CPU:" }),
       ["Intel", "AMD", "Apple", "Arm", "Other"].map((v) =>
         el("span", null, el("i", { class: "bench-key bench-v-" + v.toLowerCase() }), v)
       ),
-      el("span", null, el("i", { class: "bench-key bench-key-median" }), "median over machines"),
       el("span", { class: "bench-small", text: "Hover a dot for the machine; click it for its page." })
     );
 
-    node.append(svg, legend);
+    node.append(title, svg, legend);
   }
 
   function drawTable(node, rows, runs, threads, unit) {
     const head = el(
       "tr",
       null,
-      ["Library · configuration", "Machines", "vs EBGeometry ↑", `Throughput ↑ (${unit} per second)`, "Build ↓ (ms)", "Answers"].map((h) =>
+      ["Library · configuration", "Machines", "vs EBGeometry", `Throughput (${unit} per second)`, "Build (ms)", "Answers"].map((h) =>
         el("th", { text: h })
       )
     );
+    const baseRows = rows.find(([, rs]) => rs[0].baseline);
+    const baseOk = baseRows ? baseRows[1].filter((r) => r.status !== "fail") : [];
+    const baseRate = median(baseOk.map((r) => rateOf(r, threads)).filter((x) => x));
+    const baseBuild = median(baseOk.map((r) => r.build_ms).filter((x) => x !== null));
+
     const body = rows.map(([name, rs]) => {
       const ok = rs.filter((r) => r.status !== "fail");
       const ratios = ok.map((r) => r.ratio).filter((x) => x);
@@ -393,29 +431,38 @@
       const spread = ratios.length > 1 ? " (" + ratio(Math.min(...ratios)) + "–" + ratio(Math.max(...ratios)) + ")" : "";
       const oneThreadOnly = !rs[0].baseline && !ratios.length && ok.some((r) => r.rate1) && threads !== "1";
       const builds = ok.map((r) => r.build_ms).filter((x) => x !== null);
+      const buildMedian = median(builds);
+      const rateMedian = median(ok.map((r) => rateOf(r, threads)).filter((x) => x));
 
       return el(
         "tr",
         { class: rs[0].baseline ? "bench-baseline" : null },
         el("td", { text: name + (rs[0].baseline ? " (baseline)" : "") }),
         el("td", { text: String(new Set(rs.map((r) => runs[r.run].machine)).size) }),
-        el("td", { text: rs[0].baseline ? "1.00×" : oneThreadOnly ? "1 thread only" : ratio(median(ratios)) + spread }),
-        el("td", { text: rate(median(ok.map((r) => rateOf(r, threads)).filter((x) => x))) }),
-        el("td", { text: builds.length ? median(builds).toFixed(1) : "–" }),
+        el("td", { class: rs[0].baseline ? null : tone(median(ratios)), text: rs[0].baseline ? "1.00×" : oneThreadOnly ? "1 thread only" : ratio(median(ratios)) + spread }),
+        el("td", { class: rs[0].baseline ? null : tone(rateMedian && baseRate ? rateMedian / baseRate : null), text: rate(rateMedian) }),
+        el("td", { class: rs[0].baseline ? null : tone(buildMedian && baseBuild ? baseBuild / buildMedian : null), text: builds.length ? buildMedian.toFixed(1) : "–" }),
         el("td", { class: rs.some((r) => r.status === "fail") ? "bench-fail" : null, text: statuses })
       );
     });
 
     node.append(
-      el("table", { class: "bench-table" }, el("thead", null, head), el("tbody", null, body)),
-      el("p", {
-        class: "bench-small",
-        text:
-          "↑ higher is better, ↓ lower is better. Medians over the machines; in brackets, the lowest and highest " +
-          "machine. Throughput is absolute, so it differs between machines; the ratio to " +
-          "EBGeometry is taken on each machine and is what is compared. Answers: ok (none differ), explained " +
-          "(only accepted differences, such as a grazing ray), fail (shown, never compared).",
-      })
+      el(
+        "table",
+        { class: "bench-table" },
+        el(
+          "caption",
+          null,
+          el("strong", { text: "Medians over the machines. " }),
+          `vs EBGeometry: throughput over EBGeometry's default configuration's on the same machine (higher is better; ` +
+            `in brackets, the lowest and highest machine). Throughput: ${unit} per second (higher is better). Build: ` +
+            "milliseconds (lower is better). Green: better than EBGeometry's default configuration; orange: worse; " +
+            "uncolored: within 3%. Answers: ok (none differ), explained (only accepted differences, such as a grazing " +
+            "ray), fail (shown, never compared)."
+        ),
+        el("thead", null, head),
+        el("tbody", null, body)
+      )
     );
   }
 
@@ -552,11 +599,14 @@
         el("p", {
           class: "bench-small",
           text:
-            "↑ higher is better, ↓ lower is better. vs EBGeometry: the throughput on every thread over EBGeometry's " +
-            "default configuration's, in this run (a ratio; above 1× faster than EBGeometry).",
+            "In every table: build time in milliseconds (lower is better); throughput in queries or rays per second " +
+            "(higher is better); vs EBGeometry, the throughput on every thread over EBGeometry's default " +
+            "configuration's in this run (higher is better). Green: better than EBGeometry's default configuration; " +
+            "orange: worse; uncolored: within 3%.",
         }),
-        ...[...groups.entries()].map(([k, xs]) =>
-          el(
+        ...[...groups.entries()].map(([k, xs]) => {
+          const b = xs.find((x) => x.baseline);
+          return el(
             "div",
             null,
             el("h3", { text: k }),
@@ -566,7 +616,7 @@
               el(
                 "thead",
                 null,
-                el("tr", null, ["Library · configuration", "Build ↓ (ms)", `1 thread ↑ (${xs[0].unit}/s)`, `${r.threads} threads ↑ (${xs[0].unit}/s)`, "vs EBGeometry ↑", "Answers"].map((h) => el("th", { text: h })))
+                el("tr", null, ["Library · configuration", "Build (ms)", `1 thread (${xs[0].unit}/s)`, `${r.threads} threads (${xs[0].unit}/s)`, "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
               ),
               el(
                 "tbody",
@@ -576,17 +626,17 @@
                     "tr",
                     { class: x.baseline ? "bench-baseline" : null },
                     el("td", { text: configName(x) + (x.baseline ? " (baseline)" : "") }),
-                    el("td", { text: x.build_ms !== null ? x.build_ms.toFixed(1) : "–" }),
-                    el("td", { text: rate(x.rate1) }),
-                    el("td", { text: rate(x.rateN) }),
-                    el("td", { text: x.baseline ? "1.00×" : ratio(x.ratio) }),
+                    el("td", { class: x.baseline || !b || !x.build_ms ? null : tone(b.build_ms / x.build_ms), text: x.build_ms !== null ? x.build_ms.toFixed(1) : "–" }),
+                    el("td", { class: x.baseline || !b || !x.rate1 ? null : tone(x.rate1 / b.rate1), text: rate(x.rate1) }),
+                    el("td", { class: x.baseline || !b || !x.rateN ? null : tone(x.rateN / b.rateN), text: rate(x.rateN) }),
+                    el("td", { class: x.baseline ? null : tone(x.ratio), text: x.baseline ? "1.00×" : ratio(x.ratio) }),
                     el("td", { class: x.status === "fail" ? "bench-fail" : null, text: x.status })
                   )
                 )
               )
             )
-          )
-        )
+          );
+        })
       );
     }
 

@@ -4,6 +4,9 @@
 /* The benchmark site's charts and tables (bench.js), in the theme's colors so that dark mode works. */
 
 :root {
+    --bench-good: #1a7f37;
+    --bench-bad: #c2410c;
+    --bench-even: #8b949e;
     --bench-intel: #0068b5;
     --bench-amd: #d9282f;
     --bench-apple: #8e8e93;
@@ -11,6 +14,9 @@
     --bench-other: #9a6dd7;
 }
 html.dark {
+    --bench-good: #3fb950;
+    --bench-bad: #f0883e;
+    --bench-even: #6e7681;
     --bench-intel: #4da3ff;
     --bench-amd: #ff6b6b;
     --bench-apple: #c7c7cc;
@@ -216,4 +222,42 @@ table.bench-capabilities td {
 .bench-table td:first-child {
     white-space: normal;
     min-width: 12em;
+}
+
+/* Better and worse than EBGeometry's default configuration: green and orange, in text and in the bars */
+.bench-better,
+.bench-better a {
+    color: var(--bench-good);
+    font-weight: 600;
+}
+.bench-worse,
+.bench-worse a {
+    color: var(--bench-bad);
+    font-weight: 600;
+}
+.bench-better-fill {
+    fill: var(--bench-good);
+}
+.bench-worse-fill {
+    fill: var(--bench-bad);
+}
+.bench-even-fill {
+    fill: var(--bench-even);
+}
+.bench-bar {
+    fill-opacity: 0.55;
+}
+.bench-plot-title {
+    margin: 0.4em 0 0.2em 0;
+}
+.bench-plot-title strong {
+    display: block;
+}
+.bench-table caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 0.85em;
+    color: var(--sy-c-light);
+    padding: 0.3em 0 0.6em 0;
+    white-space: normal;
 }
