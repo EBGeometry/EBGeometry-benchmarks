@@ -40,12 +40,15 @@ mark the median over the machines.
 **Precision groups.** Some libraries work in one precision only (fcpw in float, TriangleMeshDistance in
 double): EBGeometry runs in both, and each library is compared with EBGeometry in its own precision.
 
-**GPUs.** The libraries are compared on the CPU only. On a CPU every library runs on the same cores, through the same
-compiler and flags, so a ratio measures the library. On a GPU each would run through its own runtime and compiler
-(CUDA, OpenCL, OptiX, Slang), some on hardware the others cannot use (ray-tracing cores), and a ratio would measure
-those as much as the library. So no library is compared with another on a GPU. EBGeometry's GPU runs are measured
-against itself instead: the same query, with the same code, on every thread of the CPU and on the GPU of the same
-machine.
+**GPUs.** On a CPU every library runs on the same cores, through the same compiler and flags, so a ratio measures the
+library. On a GPU, libraries are put side by side only when that still holds: the same runtime (CUDA with CUDA, HIP
+with HIP), the same device, the same precision and the same compiler, and each result names the GPU, its driver and
+the toolkit. Libraries that run through another runtime (OpenCL, Slang) are not compared with them, and a library
+that uses hardware the others cannot (ray-tracing cores, through OptiX) would be a category of its own. On a GPU
+the build of a tree matters as much as its queries, so every builder a library offers is timed, and the queries
+are timed on each library's trees: a reader sees what a quicker build costs in queries, and what a better tree
+costs to build. EBGeometry's GPU runs are also measured against its own CPU: the same query, with the same code, on
+every thread of the CPU and on the GPU of the same machine.
 
 **What a comparison does not show.** A benchmark measures the one task two libraries share. EBGeometry also
 computes things the others do not (a signed distance where the comparison uses the unsigned one, the hit point
