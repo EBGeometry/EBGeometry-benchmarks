@@ -302,7 +302,7 @@ struct Check
   std::map<std::string, std::size_t> explained; // mismatch class -> count
 };
 
-// One measured throughput.
+// One measured throughput. On a GPU, threads is 0: the whole device.
 struct Rate
 {
   int   threads = 1;
@@ -323,9 +323,10 @@ struct Result
   std::string input;         // e.g. "uniform-cube", "armadillo"
   std::size_t inputSize = 0; // points, triangles, ...
   uint64_t    seed      = 0;
-  std::string query;     // e.g. "nearest-k1"
-  std::string precision; // "float" or "double"
-  std::string unit;      // what throughput counts per second: "queries", "rays"
+  std::string query;          // e.g. "nearest-k1"
+  std::string precision;      // "float" or "double"
+  std::string device = "cpu"; // where the queries ran: "cpu", or "gpu" (whose rates are at threads 0: the device)
+  std::string unit;           // what throughput counts per second: "queries", "rays"
   std::size_t queries = 0;
 
   std::string                                      contender;     // the library
@@ -424,6 +425,7 @@ toJson(const Result& r)
   os << "      \"query\": " << quote(r.query) << ", \"queries\": " << r.queries << ", \"unit\": " << quote(r.unit)
      << ",\n";
   os << "      \"precision\": " << quote(r.precision) << ",\n";
+  os << "      \"device\": " << quote(r.device) << ",\n";
   os << "      \"contender\": " << quote(r.contender) << ",\n";
   os << "      \"configuration\": {\"name\": " << quote(r.configuration) << ", \"params\": {";
 
@@ -572,8 +574,8 @@ report(const std::vector<Result>& a_results, const int a_threads)
     std::printf("  %-44s %10s %12s %12s %10s   %s\n",
                 "",
                 "build ms",
-                "1 thread",
-                (std::to_string(a_threads) + " threads").c_str(),
+                a_threads == 0 ? "" : "1 thread",
+                a_threads == 0 ? "GPU" : (std::to_string(a_threads) + " threads").c_str(),
                 "vs base",
                 "answers");
 
@@ -610,8 +612,13 @@ report(const std::vector<Result>& a_results, const int a_threads)
     }
   }
 
-  std::printf("\n  * the baseline: \"vs base\" is each configuration's %d-thread throughput over the baseline's.\n",
-              a_threads);
+  if (a_threads == 0) {
+    std::printf("\n  * the baseline: \"vs base\" is each configuration's GPU throughput over the baseline's.\n");
+  }
+  else {
+    std::printf("\n  * the baseline: \"vs base\" is each configuration's %d-thread throughput over the baseline's.\n",
+                a_threads);
+  }
 }
 
 } // namespace Bench

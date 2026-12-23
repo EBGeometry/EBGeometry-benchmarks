@@ -4,13 +4,14 @@
 
 // The benchmark site's charts and tables, drawn from the data generate.py writes (_static/generated/data.js).
 // Each page holds placeholders that this fills in:
-//   <div class="bench-grid">                       the landing page's grid of tasks against libraries
+//   <div class="bench-grid" [data-device="gpu"]>  the landing page's grid of tasks against libraries (CPU or GPU)
 //   <div class="bench-comparison" data-benchmark="closest-point" [data-contender="fcpw"]>
 //                                                  a task's filters, dot plot and table
 //   <div class="bench-machines">                   the index of machines
 //   <div class="bench-machine" data-machine="id">  one machine's page
 // A comparison is always within one run: each configuration's throughput over the baseline's (EBGeometry's
-// default configuration) on the same machine, in the same run, at the same thread count.
+// default configuration) on the same machine, in the same run, at the same thread count. GPU results are separate
+// tasks (gpu-...): their throughput is the device's, and they are never compared with a CPU result.
 
 (function () {
   "use strict";
@@ -22,7 +23,19 @@
     "nearest-neighbor": { title: "Nearest neighbors", page: "comparisons/nearest-neighbor.html" },
     "closest-point": { title: "Closest point on a mesh", page: "comparisons/closest-point.html" },
     "closest-hit": { title: "Closest-hit rays", page: "comparisons/closest-hit.html" },
+    "gpu-build": { title: "Builds", page: "comparisons/gpu.html#builds", gpu: true },
+    "gpu-nearest-neighbor": { title: "Nearest neighbors", page: "comparisons/gpu.html#nearest-neighbors", gpu: true },
+    "gpu-closest-point": { title: "Closest point on a mesh", page: "comparisons/gpu.html#closest-point-on-a-mesh", gpu: true },
+    "gpu-closest-hit": { title: "Closest-hit rays", page: "comparisons/gpu.html#closest-hit-rays", gpu: true },
   };
+
+  const isGpu = (task) => !!(TASKS[task] && TASKS[task].gpu);
+
+  // What a result's input is made of: points for the nearest-neighbor tasks and the builds over points, else triangles.
+  const sizeUnitOf = (r) =>
+    r.benchmark === "nearest-neighbor" || r.benchmark === "gpu-nearest-neighbor" || (r.benchmark === "gpu-build" && r.unit === "points")
+      ? "points"
+      : "triangles";
 
   const VENDORS = { GenuineIntel: "Intel", AuthenticAMD: "AMD", Apple: "Apple" };
 
@@ -133,21 +146,22 @@
   // ------------------------------------------------------------------------------------------------
 
   function grid(node, data) {
+    const gpu = node.dataset.device === "gpu";
     const suite = data.suites[data.suites.length - 1];
     const results = withRatios(
       data,
-      data.results.filter((r) => data.runs[r.run].suite === suite),
+      data.results.filter((r) => data.runs[r.run].suite === suite && isGpu(r.benchmark) === gpu),
       "all"
     );
     const contenders = [...new Set(results.filter((r) => r.contender !== "EBGeometry").map((r) => r.contender))].sort();
 
     if (!results.length) {
-      node.append(empty("No results yet. Run the suite and contribute yours: see Contribute."));
+      node.append(empty(gpu ? "No GPU results yet." : "No results yet. Run the suite and contribute yours: see Contribute."));
       return;
     }
 
     // One row per library, one column per task: narrow enough for any page width.
-    const tasks = Object.entries(TASKS);
+    const tasks = Object.entries(TASKS).filter(([task]) => isGpu(task) === gpu);
     const head = el("tr", null, el("th", { text: "" }), tasks.map(([, info]) => el("th", null, el("a", { href: new URL(info.page, ROOT).href, text: info.title }))));
     const rows = contenders.map((c) => {
       const cells = tasks.map(([task, info]) => {
@@ -181,7 +195,8 @@
         class: "bench-small",
         text:
           "Each cell: the library's speed relative to EBGeometry's default configuration on the same machine, " +
-          "on every thread, at its best configuration; the median over every machine, input and query of suite " +
+          (gpu ? "on the same GPU" : "on every thread") +
+          ", at its best configuration; the median over every machine, input and query of suite " +
           suite +
           ". A ratio of throughputs (queries or rays per second, higher is better): green, the library is faster " +
           "than EBGeometry (above 1×); orange, slower (below 1×); uncolored, within 3%.",
@@ -214,7 +229,7 @@
       input: { label: "Input", options: values((r) => r.input) },
       query: { label: "Query", options: values((r) => r.query) },
       precision: { label: "Precision", options: values((r) => r.precision) },
-      threads: { label: "Threads", options: ["all", "1"] },
+      threads: { label: "Threads", options: isGpu(task) ? ["all"] : ["all", "1"] },
       vendor: { label: "CPU", options: ["any"].concat(values((r) => vendor(runs[r.run])).sort()) },
       isa: { label: "Instruction set", options: ["any", "avx512f", "avx2", "neon"] },
       gpu: { label: "GPU", options: ["any"].concat(values((r) => (runs[r.run].gpus[0] || {}).name || "none").sort()) },
@@ -236,7 +251,7 @@
     const share = el("a", { class: "bench-share", href: "#", text: "link to this view" });
 
     for (const [k, f] of Object.entries(filters)) {
-      if (f.options.length < 2 && k !== "threads") continue;
+      if (f.options.length < 2 && (k !== "threads" || isGpu(task))) continue;
       const select = el(
         "select",
         {
@@ -283,8 +298,8 @@
 
       if (rs.length) {
         const r0 = rs[0];
-        const sizeUnit = r0.benchmark === "nearest-neighbor" ? "points" : "triangles";
-        const threadText = state.threads === "1" ? "1 thread" : "every hardware thread of each machine";
+        const sizeUnit = sizeUnitOf(r0);
+        const threadText = isGpu(task) ? "the GPU of each machine" : state.threads === "1" ? "1 thread" : "every hardware thread of each machine";
         what.append(
           el("strong", { text: "Measured: " }),
           `${r0.queries.toLocaleString("en-US")} ${r0.unit} per repetition on ${r0.input} ` +
@@ -576,6 +591,7 @@
         ["Instruction sets", (r.cpu.isa || []).join(", ") || "–"],
         ["Memory", r.memory_gb ? r.memory_gb + " GB" : "–"],
         ["GPU", r.gpus.map((g) => `${g.name} (driver ${g.driver})`).join(", ") || "–"],
+        ["CUDA", r.cuda ? `${r.cuda.compiler.id} ${r.cuda.compiler.version}, toolkit ${r.cuda.toolkit}, ${r.cuda.flags || "default flags"}` : "–"],
         ["OS", r.os.distribution || `${r.os.name} ${r.os.release}`],
         ["Compiler", `${r.build.compiler.id} ${r.build.compiler.version}, ${r.build.flags}`],
         ["Libraries", Object.entries(r.libraries).map(([k, v]) => `${k} ${v.version}`).join(", ")],
@@ -589,7 +605,7 @@
       const groups = new Map();
 
       for (const x of results) {
-        const size = `${x.input} (${x.size.toLocaleString("en-US")} ${x.benchmark === "nearest-neighbor" ? "points" : "triangles"})`;
+        const size = `${x.input} (${x.size.toLocaleString("en-US")} ${sizeUnitOf(x)})`;
         const k = [x.benchmark, size, `${x.query}, ${x.queries.toLocaleString("en-US")} ${x.unit}`, x.precision].join(" · ");
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(x);
@@ -606,6 +622,7 @@
         }),
         ...[...groups.entries()].map(([k, xs]) => {
           const b = xs.find((x) => x.baseline);
+          const onGpu = xs[0].device === "gpu";
           return el(
             "div",
             null,
@@ -616,7 +633,7 @@
               el(
                 "thead",
                 null,
-                el("tr", null, ["Library · configuration", "Build (ms)", `1 thread (${xs[0].unit}/s)`, `${r.threads} threads (${xs[0].unit}/s)`, "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
+                el("tr", null, ["Library · configuration", "Build (ms)", onGpu ? "" : `1 thread (${xs[0].unit}/s)`, onGpu ? `GPU (${xs[0].unit}/s)` : `${r.threads} threads (${xs[0].unit}/s)`, "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
               ),
               el(
                 "tbody",
