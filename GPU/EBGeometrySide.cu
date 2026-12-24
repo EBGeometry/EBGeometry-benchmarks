@@ -122,6 +122,19 @@ struct RayQuery
 // The reader's triangles, with their pseudonormals; face i is triangle i.
 std::vector<EB::Triangle<T>> g_triangles;
 
+// TriMeshSDF::build()'s source for the device build: triangle i of an array in device memory.
+struct DeviceTriangles
+{
+  const EB::Triangle<T>* m_triangles;
+
+  EBGEOMETRY_HOST_DEVICE
+  EB::Triangle<T>
+  operator()(const uint32_t a_i) const noexcept
+  {
+    return m_triangles[a_i];
+  }
+};
+
 EB::BVH::Construction
 construction(const std::string& a_name)
 {
@@ -422,7 +435,8 @@ struct Mesh::Impl
 {
   std::unique_ptr<EB::Pool> hostPool;
   std::unique_ptr<EB::Pool> devicePool;
-  std::optional<MeshSDF>    sdf; // in the host pool
+  std::optional<MeshSDF>    sdf; // in the host pool, or in the device pool for the device build
+  DeviceArray               triangles; // g_triangles on the device, for the device build
   DeviceArray               closest;
   DeviceArray               hits;
   uint32_t                  queries = 0;
@@ -455,6 +469,28 @@ BuildInfo
 Mesh::build(const std::string& a_construction, const int a_maxLeafGroups)
 {
   this->release();
+
+  // TriMeshSDF::build() where the pool is: a Morton tree built on the device, from the triangles already there (as
+  // cuBQL's builds start from them).
+  if (a_construction == "Device") {
+    if (m->triangles.as<EB::Triangle<T>>() == nullptr) {
+      upload(m->triangles, g_triangles);
+    }
+
+    Timer timer;
+    timer.start();
+    m->devicePool = std::make_unique<EB::Pool>(EB::GPU::memoryResource());
+    m->sdf.emplace(MeshSDF::build(*m->devicePool,
+                                  DeviceTriangles{m->triangles.as<EB::Triangle<T>>()},
+                                  static_cast<uint32_t>(g_triangles.size()),
+                                  std::size_t(a_maxLeafGroups)));
+    m->devicePool->freeze();
+
+    BuildInfo info;
+    info.ms    = timer.stop();
+    info.bytes = m->devicePool->usedBytes();
+    return info;
+  }
 
   const EB::BVH::Construction method = construction(a_construction);
 

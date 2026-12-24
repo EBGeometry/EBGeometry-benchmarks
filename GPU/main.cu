@@ -660,6 +660,18 @@ meshTrees()
                      EBGMaxLeafGroups});
   }
 
+  // TriMeshSDF::build(): a Morton tree built on the device, with the same leaves.
+  t.push_back(Tree{"EBGeometry",
+                   "TriMeshSDF build()",
+                   {{"construction", "Morton"},
+                    {"K", "4"},
+                    {"W", "4"},
+                    {"maxLeafGroups", std::to_string(EBGMaxLeafGroups)},
+                    {"built", "device"}},
+                   false,
+                   "Device",
+                   EBGMaxLeafGroups});
+
   for (const auto& b : CuBQLBuilders) {
     for (const int leaf : CuBQLMeshLeaves) {
       t.push_back(Tree{

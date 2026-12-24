@@ -30,7 +30,7 @@ Configurations
 
 | Library | Trees |
 |---|---|
-| EBGeometry | `PointCloudBVH<float, 4, 4>` built on the device (the baseline for points; target leaf size 64, its default), also by `rebuild()` into a BVH built before; `PointCloudHashGrid<float>` (one point per cell, its default), also by `rebuild()`; `TriMeshSDF<float, 4, 4>` built with each `BVH::Construction` (SAH, the baseline for the mesh; MidpointSplit, CentroidSplit, ClusterSAH, Morton, Nested, Hilbert), at most 4 groups of 4 triangles per leaf |
+| EBGeometry | `PointCloudBVH<float, 4, 4>` built on the device (the baseline for points; target leaf size 64, its default), also by `rebuild()` into a BVH built before; `PointCloudHashGrid<float>` (one point per cell, its default), also by `rebuild()`; `TriMeshSDF<float, 4, 4>` built with each `BVH::Construction` (SAH, the baseline for the mesh; MidpointSplit, CentroidSplit, ClusterSAH, Morton, Nested, Hilbert) on the host and copied to the device, and with `TriMeshSDF::build()`, a Morton tree built on the device from the triangles there; at most 4 groups of 4 triangles per leaf |
 | cuBQL | `gpuBuilder` with its default spatial-median split, with SAH and with its edge-length heuristic (ELH); its radix (Morton) and rebinning Morton builders; each at `makeLeafThreshold` 0 (its builders' own choice: one primitive per leaf) and at a tuned leaf size, 32 for the point clouds and 4 for the mesh; and an 8-wide BVH (`gpuBuilder`, points, the nearest point only: its k-nearest search takes a binary BVH) |
 
 **cuBQL's tuned leaf sizes.** cuBQL's documentation leaves the leaf size to the user
@@ -48,9 +48,11 @@ What differs, and how it is handled
 
 * **Boxes.** cuBQL builds over boxes: its build time includes the kernel that makes one box per point or triangle,
   which its user would write. EBGeometry builds from the positions or triangles directly.
-* **Where a build runs.** EBGeometry's point structures are built on the device. Its `TriMeshSDF` is built on the
-  host by the release measured, then copied to the device; its time includes the copy, and the result says
-  `host build`.
+* **Where a build runs.** EBGeometry's point structures are built on the device. Its `TriMeshSDF` constructions run
+  on the host, and the tree is then copied to the device; their time includes the copy, and the result says
+  `host build`. `TriMeshSDF::build()` runs on the device, from the triangles already in device memory (with the
+  pseudonormals that sign their distances, which the reader computes on the host), as cuBQL's builds start from
+  its triangles there.
 * **Allocation.** cuBQL's default memory resource keeps freed device memory for the next build, so its repeated
   builds allocate almost nothing. EBGeometry's build into a fresh pool allocates every time; its `rebuild()`
   allocates nothing. Both of EBGeometry's are timed.
