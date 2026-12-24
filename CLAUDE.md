@@ -32,7 +32,9 @@ conventions this repository follows too; where the two differ, this file applies
 * **Timed runs need a quiet machine**: the maintainer's go, nothing else running. A quick run (`bench.py run
   --quick`) checks and measures nothing; never quote its timings as results.
 * **EBGeometry versions only**: `Submodules/EBGeometry` is at a release tag, never `main`.
-* **No library is compared with another on a GPU** (different runtimes, compilers and hardware); EBGeometry's GPU runs
-  are compared with its own CPU runs.
+* **GPU comparisons on the same footing only**: libraries are compared on a GPU only on the same runtime (CUDA with
+  CUDA, HIP with HIP), the same device, the same precision and the same compiler, each result naming the GPU, driver
+  and toolkit; dedicated ray-tracing hardware (OptiX) is a category of its own. Every builder a library offers is
+  timed, and the queries are timed on each of its trees. EBGeometry's GPU runs are also compared with its own CPU runs.
 * **Public inputs only**, so that every contributor can run every benchmark.
 * American English; no measured numbers in READMEs or site text (the data shows them).

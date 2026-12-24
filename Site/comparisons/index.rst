@@ -10,3 +10,4 @@ per machine, and a table of medians.
    nearest-neighbor
    closest-point
    closest-hit
+   gpu

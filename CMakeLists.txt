@@ -15,7 +15,20 @@ endif()
 # Every library is compiled with the same flags, tuned for the machine that runs the benchmarks.
 option(BENCHMARKS_NATIVE "Compile for the host's instruction set (-march=native)" ON)
 if(BENCHMARKS_NATIVE AND NOT MSVC)
-  add_compile_options(-march=native)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-march=native>)
+endif()
+
+# The GPU benchmark (GPU/), off by default: it needs a CUDA toolkit and an NVIDIA GPU. CMAKE_CUDA_ARCHITECTURES
+# defaults to the local GPU's.
+option(BENCHMARKS_CUDA "Build the GPU benchmark (needs a CUDA toolkit)" OFF)
+if(BENCHMARKS_CUDA)
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    if(CMAKE_VERSION VERSION_LESS 3.24)
+      message(FATAL_ERROR "BENCHMARKS_CUDA: set CMAKE_CUDA_ARCHITECTURES (CMake 3.24 or later picks the local GPU's)")
+    endif()
+    set(CMAKE_CUDA_ARCHITECTURES native)
+  endif()
+  enable_language(CUDA)
 endif()
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
@@ -85,6 +98,24 @@ add_benchmark(RayTracing
   REQUIRES tinybvh/tiny_bvh.h common-3d-test-models/data
   INCLUDES ${SUBMODULES}/tinybvh)
 
+# The GPU benchmark: EBGeometry and cuBQL on the same GPU, each library in its own translation unit (with only its
+# own headers), through the same CUDA compiler and flags.
+if(BENCHMARKS_CUDA)
+  if(EXISTS ${SUBMODULES}/cuBQL/cuBQL/bvh.h AND EXISTS ${MODELS_DIR})
+    add_executable(GPU GPU/main.cu GPU/CuBQLSide.cu GPU/EBGeometrySide.cu)
+    set_target_properties(GPU PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_EXTENSIONS OFF)
+    # The host code of a CUDA source is compiled without -march=native: nvcc's front end cannot parse the newest
+    # instruction sets' intrinsics, and the timed work runs on the device.
+    target_compile_options(GPU PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
+    set_source_files_properties(GPU/CuBQLSide.cu PROPERTIES INCLUDE_DIRECTORIES ${SUBMODULES}/cuBQL)
+    set_source_files_properties(GPU/EBGeometrySide.cu PROPERTIES INCLUDE_DIRECTORIES ${SUBMODULES}/EBGeometry)
+    target_compile_definitions(GPU PRIVATE BENCHMARK_MODELS_DIR="${MODELS_DIR}")
+    target_link_libraries(GPU PRIVATE Threads::Threads)
+  else()
+    message(STATUS "Skipping GPU: Submodules/cuBQL or the test models are missing")
+  endif()
+endif()
+
 # What the results record about this build (bench.py reads it).
 string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE_UPPER)
 set(BENCHMARK_FLAGS "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER}}")
@@ -92,6 +123,13 @@ if(BENCHMARKS_NATIVE AND NOT MSVC)
   string(APPEND BENCHMARK_FLAGS " -march=native")
 endif()
 string(STRIP "${BENCHMARK_FLAGS}" BENCHMARK_FLAGS)
+if(BENCHMARKS_CUDA)
+  set(BENCHMARK_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} ${CMAKE_CUDA_FLAGS_${BUILD_TYPE_UPPER}}")
+  string(STRIP "${BENCHMARK_CUDA_FLAGS}" BENCHMARK_CUDA_FLAGS)
+  set(BENCHMARK_CUDA_JSON "{\"compiler\": {\"id\": \"${CMAKE_CUDA_COMPILER_ID}\", \"version\": \"${CMAKE_CUDA_COMPILER_VERSION}\"}, \"toolkit\": \"${CMAKE_CUDA_COMPILER_TOOLKIT_VERSION}\", \"architectures\": \"${CMAKE_CUDA_ARCHITECTURES}\", \"flags\": \"${BENCHMARK_CUDA_FLAGS}\"}")
+else()
+  set(BENCHMARK_CUDA_JSON null)
+endif()
 if(BENCHMARKS_NATIVE)
   set(BENCHMARK_NATIVE_JSON true)
 else()
@@ -104,6 +142,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/build-info.json
   \"build_type\": \"${CMAKE_BUILD_TYPE}\",
   \"native\": ${BENCHMARK_NATIVE_JSON},
   \"cmake\": \"${CMAKE_VERSION}\",
-  \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH}
+  \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH},
+  \"cuda\": ${BENCHMARK_CUDA_JSON}
 }
 ")

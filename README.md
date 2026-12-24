@@ -29,6 +29,9 @@ part that transfers across machines even when the timings do not.
 * [`RayTracing/`](RayTracing/README.md) — closest-hit rays on a triangle mesh: EBGeometry's
   `TriMeshSDF` (`firstHit()`) vs [tinybvh](https://github.com/jbikker/tinybvh)'s binary and wide CPU
   BVHs, coherent and incoherent rays, on one thread and all threads.
+* [`GPU/`](GPU/README.md) — the same tasks on an NVIDIA GPU, with BVH builds: EBGeometry vs
+  [cuBQL](https://github.com/NVIDIA/cuBQL), every builder of each, the queries timed on every tree. Built only on
+  request (`-DBENCHMARKS_CUDA=ON`).
 
 Cloning
 -------
@@ -56,6 +59,17 @@ cmake --build build --parallel
 
 A benchmark whose comparison library is not checked out is skipped, with a message. Each folder's
 `README.md` says what it measures and which submodules it needs.
+
+The GPU benchmark needs a CUDA toolkit and an NVIDIA GPU, and is built only on request; the CUDA architecture
+defaults to the local GPU's (`-DCMAKE_CUDA_ARCHITECTURES=86`, say, to choose another):
+
+```bash
+cmake -S . -B build -DBENCHMARKS_CUDA=ON
+cmake --build build --parallel
+```
+
+On a GPU, libraries are compared only when they run on the same runtime (CUDA with CUDA), device, precision and
+compiler; each GPU result names the GPU, its driver and the toolkit, and is never compared with a CPU result.
 
 Running
 -------
@@ -133,9 +147,9 @@ Thank you
 
 Every library compared here is excellent work, shared freely by its authors: nanoflann (Jose Luis Blanco-Claraco,
 from FLANN by Marius Muja and David G. Lowe), picoflann (rmsalinas), kd3 (KaruroChori), fcpw (Rohan Sawhney),
-TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen) and tinybvh (Jacco Bikker). They are here
-because they are among the best at what they do. Their maintainers are welcome to correct how each is configured
-or described: open an issue or a pull request.
+TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh (Jacco Bikker) and cuBQL (NVIDIA).
+They are here because they are among the best at what they do. Their maintainers are welcome to correct how each is
+configured or described: open an issue or a pull request.
 
 License
 -------

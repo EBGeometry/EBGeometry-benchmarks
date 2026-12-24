@@ -27,6 +27,11 @@ Code
   site: the same inputs, queries, precision and threads for every library; each library at its default and at its
   best documented configuration, as its authors intend; every answer checked against a reference before any time is
   shown. The maintainers of the compared libraries are welcome to correct how theirs is configured.
+* **GPUs.** Libraries are compared on a GPU only when they run on the same runtime (CUDA with CUDA, HIP with HIP), on
+  the same device, in the same precision, built by the same compiler; each result names the GPU, its driver and the
+  toolkit. A library that uses dedicated ray-tracing hardware (OptiX, for example) is a category of its own and is
+  not put next to software traversal. Where a library offers several BVH builders, its queries are timed on each
+  of its trees, so that a reader sees what a builder costs and what its tree saves.
 * **What a change to the work needs:** a benchmark that computes something else raises the suite's version
   (`VERSION`), so that results of different work are never compared.
 * **New libraries and new benchmarks** start as an issue, to agree on the comparison before it is built (see

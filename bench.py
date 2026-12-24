@@ -31,11 +31,16 @@ import time
 import uuid
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SCHEMA = 1
+SCHEMA = 2
+# Schema 1 files (before the GPU benchmark) are still read and accepted: a result without a device ran on the CPU.
+ACCEPTED_SCHEMAS = (1, 2)
 REPOSITORY = "EBGeometry/EBGeometry-benchmarks"
 
 # The benchmark programs, in the order they run.
-PROGRAMS = ["NearestNeighbor", "MeshSDF", "RayTracing"]
+PROGRAMS = ["NearestNeighbor", "MeshSDF", "RayTracing", "GPU"]
+
+# Programs built only on request (GPU: with -DBENCHMARKS_CUDA=ON): not built is not worth a warning.
+OPTIONAL = {"GPU": "the GPU benchmark is built with -DBENCHMARKS_CUDA=ON (see README.md)"}
 
 # The submodules whose versions every result names.
 LIBRARIES = {
@@ -46,6 +51,7 @@ LIBRARIES = {
     "fcpw": "Submodules/fcpw",
     "TriangleMeshDistance": "Submodules/TriangleMeshDistance",
     "tinybvh": "Submodules/tinybvh",
+    "cuBQL": "Submodules/cuBQL",
 }
 
 
@@ -216,18 +222,19 @@ def memory_gb():
 
 
 def gpus_info():
-    out = command(["nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"])
+    out = command(["nvidia-smi", "--query-gpu=name,driver_version,memory.total,compute_cap",
+                   "--format=csv,noheader,nounits"])
     gpus = []
 
     for line in (out or "").splitlines():
         parts = [p.strip() for p in line.split(",")]
 
-        if len(parts) == 3:
+        if len(parts) == 4:
             try:
                 mem = round(float(parts[2]) / 1024)
             except ValueError:
                 mem = None
-            gpus.append({"name": parts[0], "driver": parts[1], "memory_gb": mem})
+            gpus.append({"name": parts[0], "driver": parts[1], "memory_gb": mem, "compute_capability": parts[3]})
 
     return gpus
 
@@ -307,6 +314,12 @@ def cmd_run(args):
     programs = [p for p in PROGRAMS if not args.only or p in args.only.split(",")]
     exe = ".exe" if os.name == "nt" else ""
     missing = [p for p in programs if not os.path.isfile(os.path.join(binaries, p + exe))]
+
+    for p in [p for p in missing if p in OPTIONAL]:
+        print(f"{p}: not built, so not run; {OPTIONAL[p]}.\n")
+
+    programs = [p for p in programs if p not in missing or p not in OPTIONAL]
+    missing = [p for p in missing if p not in OPTIONAL]
 
     # A benchmark whose comparison library is not checked out is not built (CMake says so); the others still run.
     if missing:
@@ -429,21 +442,27 @@ def print_report(record):
         groups.setdefault(key, []).append(r)
 
     for (benchmark, inp, query, precision), rs in groups.items():
+        # A GPU result's throughput is at threads 0: the whole device.
+        gpu = rs[0].get("device") == "gpu"
+        at = 0 if gpu else threads
         base = next((r for r in rs if r["baseline"]), None)
-        base_rate = rate_at(base, threads) if base else None
+        base_rate = rate_at(base, at) if base else None
         print(f"\n{benchmark} · {inp} ({rs[0]['input']['size']}) · {query} · {precision}, "
               f"{rs[0]['queries']} {rs[0]['unit']}")
-        print(f"  {'':44} {'build ms':>10} {'1 thread':>12} {str(threads) + ' threads':>12} {'vs base':>10}   answers")
+        print(f"  {'':44} {'build ms':>10} {'' if gpu else '1 thread':>12} "
+              f"{'GPU' if gpu else str(threads) + ' threads':>12} {'vs base':>10}   answers")
 
         for r in rs:
             name = f"{r['contender']} {r['configuration']['name']}" + (" *" if r["baseline"] else "")
             build = f"{r['build_ms'][0]['median']:.1f}" if r["build_ms"] else "-"
-            rn = rate_at(r, threads)
+            rn = rate_at(r, at)
             ratio = f"{rn / base_rate:.2f}x" if rn and base_rate else "-"
-            print(f"  {name:44} {build:>10} {rate_string(rate_at(r, 1)):>12} {rate_string(rn):>12} {ratio:>10}   "
+            one = "" if gpu else rate_string(rate_at(r, 1))
+            print(f"  {name:44} {build:>10} {one:>12} {rate_string(rn):>12} {ratio:>10}   "
                   f"{r['answers']['status']}")
 
-    print(f"\n  * the baseline: \"vs base\" is each configuration's {threads}-thread throughput over the baseline's.")
+    print(f"\n  * the baseline: \"vs base\" is each configuration's {threads}-thread throughput (on a GPU, its "
+          f"throughput on the device) over the baseline's.")
 
 
 def cmd_report(args):
@@ -465,7 +484,7 @@ def problems(record, path):
         if not cond:
             out.append(why)
 
-    need(record.get("schema") == SCHEMA, f"schema is {record.get('schema')}, not {SCHEMA}")
+    need(record.get("schema") in ACCEPTED_SCHEMAS, f"schema is {record.get('schema')}, not one of {ACCEPTED_SCHEMAS}")
 
     for key in ("suite", "run", "contributor", "machine", "build", "libraries", "results"):
         need(key in record, f"no '{key}'")
@@ -486,10 +505,27 @@ def problems(record, path):
     if os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(path)))) == "results":
         need(folder == suite.get("version"), f"in results/{folder}/, but made with suite {suite.get('version')}")
 
+    # GPU results name the device and the CUDA build they ran with, and are never put next to CPU results.
+    gpu_results = [r for r in record["results"] if r.get("device") == "gpu"]
+
+    if gpu_results:
+        need(record.get("schema", 1) >= 2, "GPU results need schema 2")
+        need(bool((record["build"].get("cuda") or {}).get("compiler")), "GPU results, but no CUDA compiler in build.cuda")
+        need(bool(record["machine"].get("gpus")), "GPU results, but no GPU in machine.gpus")
+
     for i, r in enumerate(record["results"]):
         for key in ("benchmark", "input", "query", "precision", "contender", "configuration", "baseline",
                     "build_ms", "throughput", "answers"):
             need(key in r, f"result {i}: no '{key}'")
+
+        need(r.get("device", "cpu") in ("cpu", "gpu"), f"result {i}: device {r.get('device')!r} is not cpu or gpu")
+
+        if r.get("device") == "gpu":
+            need(r.get("benchmark", "").startswith("gpu-"), f"result {i}: a GPU result of a CPU task")
+            need(all(t.get("threads") == 0 for t in r.get("throughput", [])),
+                 f"result {i}: a GPU result's throughput is at threads 0 (the device)")
+        else:
+            need(not r.get("benchmark", "").startswith("gpu-"), f"result {i}: a CPU result of a GPU task")
 
         if "answers" in r:
             need(r["answers"].get("status") in ("ok", "explained"),

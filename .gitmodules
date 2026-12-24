@@ -22,3 +22,6 @@
 [submodule "Submodules/tinybvh"]
 	path = Submodules/tinybvh
 	url = https://github.com/jbikker/tinybvh.git
+[submodule "Submodules/cuBQL"]
+	path = Submodules/cuBQL
+	url = https://github.com/NVIDIA/cuBQL.git

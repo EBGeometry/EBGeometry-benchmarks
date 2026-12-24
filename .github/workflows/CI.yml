@@ -26,6 +26,33 @@ jobs:
   Benchmark:
     uses: ./.github/workflows/build-and-run.yml
 
+  # The GPU benchmark compiles (the runner has no GPU, so nothing runs). Advisory, as EBGeometry's own CUDA lane is:
+  # the toolkit install is a large third-party download that fails now and then, so CI-passed does not wait for it.
+  GPU-compile:
+    name: Compile the GPU benchmark (CUDA, no GPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch submodules
+        run: |
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cuBQL Submodules/common-3d-test-models
+
+      - name: Install CUDA toolkit
+        uses: Jimver/cuda-toolkit@v0.2.19
+        with:
+          cuda: '12.5.0'
+          method: 'network'
+          sub-packages: '["nvcc", "cudart"]'
+
+      - name: Configure (the GPU benchmark only needs EBGeometry, cuBQL and the models)
+        run: cmake -S . -B build -DBENCHMARKS_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86
+
+      - name: Build the GPU benchmark
+        run: cmake --build build --target GPU --parallel 2
+
   Results:
     name: Check the results files
     runs-on: ubuntu-24.04

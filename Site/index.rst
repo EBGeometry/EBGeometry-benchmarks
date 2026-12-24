@@ -15,6 +15,13 @@ that speed is only compared between libraries that computed the same thing.
 
    <div class="bench-grid"></div>
 
+On the GPU, libraries are compared only on the same runtime, device, precision and compiler (see
+:doc:`comparisons/gpu`):
+
+.. raw:: html
+
+   <div class="bench-grid" data-device="gpu"></div>
+
 What each library covers
 ------------------------
 
@@ -23,7 +30,7 @@ specialists, built for one kind of query on one kind of geometry; EBGeometry cov
 combinations no specialist answers, such as the distance to a mesh with analytic shapes cut from it. The
 table lists what each library's documentation describes (*Mesh sign*: inside or outside; *CSG*: analytic
 shapes and their combinations); a blank means it does not list it. All of them are header-only, except
-fcpw, which needs Eigen.
+fcpw, which needs Eigen (cuBQL can also be built as a library).
 
 .. list-table::
    :header-rows: 1
@@ -86,6 +93,13 @@ fcpw, which needs Eigen.
      - ✓
      -
      - ✓
+   * - cuBQL
+     - ✓
+     - ✓
+     - ✓ (point inside)
+     - ✓
+     -
+     - CUDA, HIP
 
 Thank you
 ---------
@@ -109,6 +123,8 @@ its authors.
   and simply.
 * `tinybvh <https://github.com/jbikker/tinybvh>`__, by Jacco Bikker: state-of-the-art BVHs for ray tracing, on CPUs
   and GPUs, with a teacher's care for clarity.
+* `cuBQL <https://github.com/NVIDIA/cuBQL>`__, by NVIDIA: fast and general BVH builders and queries on the GPU, with
+  a clean way to write a query of one's own.
 
 The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
 pull request.

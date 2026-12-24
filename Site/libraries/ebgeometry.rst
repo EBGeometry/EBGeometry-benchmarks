@@ -32,3 +32,17 @@ See the full comparison: :doc:`../comparisons/closest-hit`.
 
    <div class="bench-comparison" data-benchmark="closest-hit" data-contender="EBGeometry"></div>
 
+
+On the GPU
+----------
+
+Its point BVH and hash grid built on the device, and its triangle-mesh BVH with each construction (built on the host
+and copied to the device by the release measured), against cuBQL on the same GPU. See the full comparison:
+:doc:`../comparisons/gpu`.
+
+.. raw:: html
+
+   <div class="bench-comparison" data-benchmark="gpu-build" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-nearest-neighbor" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-closest-point" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-closest-hit" data-contender="EBGeometry"></div>

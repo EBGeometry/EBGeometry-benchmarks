@@ -62,6 +62,7 @@ def flatten(records):
                 "memory_gb": m.get("memory_gb"),
                 "gpus": m.get("gpus", []),
                 "build": rec["build"],
+                "cuda": rec["build"].get("cuda"),
                 "libraries": rec["libraries"],
                 "ebgeometry": rec["libraries"].get("EBGeometry", {}).get("version", "?"),
                 "file": rec["_file"],
@@ -70,6 +71,8 @@ def flatten(records):
 
         for r in rec["results"]:
             rates = {str(t["threads"]): t["median"] for t in r["throughput"]}
+            # A GPU result has one throughput, at threads 0 (the device); it is shown where the CPU's "every thread" is.
+            gpu = r.get("device", "cpu") == "gpu"
             results.append(
                 {
                     "run": i,
@@ -80,13 +83,14 @@ def flatten(records):
                     "queries": r.get("queries"),
                     "unit": r.get("unit", "queries"),
                     "precision": r["precision"],
+                    "device": "gpu" if gpu else "cpu",
                     "contender": r["contender"],
                     "configuration": r["configuration"]["name"],
                     "params": r["configuration"].get("params", {}),
                     "baseline": r["baseline"],
                     "build_ms": r["build_ms"][0]["median"] if r["build_ms"] else None,
-                    "rate1": rates.get("1"),
-                    "rateN": rates.get(str(rec["run"]["threads"])),
+                    "rate1": None if gpu else rates.get("1"),
+                    "rateN": rates.get("0") if gpu else rates.get(str(rec["run"]["threads"])),
                     "memory": r.get("memory_bytes"),
                     "status": r["answers"]["status"],
                 }

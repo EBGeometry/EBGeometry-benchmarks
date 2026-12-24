@@ -15,3 +15,4 @@ best at what it does. The table on the `home page <../index.html>`__ lists what 
    fcpw
    trianglemeshdistance
    tinybvh
+   cubql
