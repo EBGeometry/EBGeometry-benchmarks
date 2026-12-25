@@ -106,3 +106,14 @@ html.dark .globaltoc .caption {
     color: var(--sy-c-link);
 }
 /* END The sidebar's hierarchy */
+
+/* BEGIN The bar the EBGeometry sites share (Library, Integrations, Benchmarks): this site's entry in the accent, bold
+   and underlined, so that the bar says which site this is */
+.sy-head-links a[href="https://ebgeometry.github.io/EBGeometry-benchmarks/"] {
+    color: var(--sy-c-link);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+}
+/* END The bar the EBGeometry sites share */

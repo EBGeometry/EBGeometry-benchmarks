@@ -30,11 +30,15 @@ html_theme_options = {
     "accent_color": "blue",
     "color_mode": "dark",
     "github_url": "https://github.com/EBGeometry/EBGeometry-benchmarks",
+    # The bar the three EBGeometry sites share, in the same order on each (Library, Integrations, Benchmarks), with the
+    # current site's entry marked in my_theme.css; then this site's own entries.
     "nav_links": [
+        {"title": "Library", "url": "https://ebgeometry.github.io/EBGeometry/"},
+        {"title": "Integrations", "url": "https://ebgeometry.github.io/EBGeometry-Integrations/"},
+        {"title": "Benchmarks", "url": "https://ebgeometry.github.io/EBGeometry-benchmarks/"},
         {"title": "Comparisons", "url": "comparisons/index"},
         {"title": "Machines", "url": "machines/index"},
         {"title": "Contribute", "url": "about/contribute"},
-        {"title": "EBGeometry docs", "url": "https://ebgeometry.github.io/EBGeometry/", "external": True},
     ],
 }
 html_static_path = ["_static"]
