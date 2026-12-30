@@ -29,9 +29,13 @@ The comparisons can only measure what two libraries have in common. Most of the 
 specialists, built for one kind of query on one kind of geometry; EBGeometry covers them together, and
 combinations no specialist answers, such as the distance to a mesh with analytic shapes cut from it. The
 table lists what each library's documentation describes (*Mesh sign*: inside or outside; *CSG*: analytic
-shapes and their combinations); a blank means it does not list it. All of them are header-only, except
-fcpw, which needs Eigen (cuBQL can also be built as a library), and ArborX, which is built on Kokkos. *Written
-here*: ArborX has no closest-hit query for triangles; the benchmark writes one from its ray traversal.
+shapes and their combinations); a blank means it does not list it. All of them are header-only (CGAL with Boost's
+headers), except fcpw, which needs Eigen (cuBQL can also be built as a library), and ArborX, which is built on Kokkos.
+*Written here*: ArborX has no closest-hit query for triangles; the benchmark
+writes one from its ray traversal. *Exact*: CGAL decides inside or outside with exact predicates. *Mesh Booleans*:
+CGAL computes the union, intersection and difference of closed meshes as a new mesh (its Boolean operations on meshes,
+by corefinement, and with exact constructions on 3D Nef polyhedra), and answers queries on the resulting mesh; it does
+not combine analytic shapes.
 
 .. list-table::
    :header-rows: 1
@@ -108,6 +112,13 @@ here*: ArborX has no closest-hit query for triangles; the benchmark writes one f
      - written here
      -
      - Kokkos (CUDA, HIP, SYCL)
+   * - CGAL
+     - ✓
+     - ✓
+     - ✓ (exact)
+     - ✓
+     - mesh Booleans
+     -
 
 Thank you
 ---------
@@ -136,6 +147,10 @@ its authors.
 * `ArborX <https://github.com/arborx/ArborX>`__, by Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno
   Turcksin and its other authors: geometric search on every backend of `Kokkos <https://github.com/kokkos/kokkos>`__,
   for large scientific codes.
+* `CGAL <https://www.cgal.org>`__, by the CGAL Open Source Project (the AABB tree by Pierre Alliez, Stéphane Tayeb
+  and Camille Wormser; spatial searching by Hans Tangelder and Andreas Fabri; Polygon Mesh Processing by Sébastien
+  Loriot, Jane Tournois, Ilker O. Yaz and their co-authors): robust geometry on exact predicates, in a library that
+  much of computational geometry is built on.
 
 The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
 pull request.

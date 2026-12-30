@@ -5,7 +5,7 @@ For every point of a cloud, its nearest other point, and its 8 nearest: the quer
 point-cloud processing and meshing.
 
 **Libraries.** EBGeometry's ``PointCloudBVH`` (the baseline) and ``PointCloudHashGrid``, against the k-d trees of
-nanoflann, picoflann and kd3. EBGeometry's batch query (``allNearestNeighbors()``, every point at once, on one
+nanoflann, picoflann, kd3 and, in builds with CGAL, CGAL's ``Orthogonal_k_neighbor_search``. EBGeometry's batch query (``allNearestNeighbors()``, every point at once, on one
 thread) is a configuration of its own.
 
 **Inputs.** 500,000 points, uniform in a cube (they fill a volume) or on a sphere (they lie on a surface: locally

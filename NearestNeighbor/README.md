@@ -33,3 +33,10 @@ git -C .. submodule update --init Submodules/picoflann Submodules/nanoflann Subm
 
 It is built with the others from the repository's top level (see the top-level `README.md`) and runs as
 `build/bin/NearestNeighbor` (`--help` for the options).
+
+With `-DBENCHMARKS_CGAL=ON` (see the top-level `README.md`; it needs `Submodules/cgal`), [CGAL](https://www.cgal.org)'s
+`Orthogonal_k_neighbor_search` joins both precision groups, in `CGALSide.cpp`, the only translation unit that includes
+it (a query is one call into it): a `Kd_tree` of the points' indices (`Search_traits_adapter` over
+`Search_traits_3<Simple_cartesian<T>>`, the kernel of the package's examples), with its default splitter
+(`Sliding_midpoint`, buckets of 10 points). Its build converts the points to CGAL's and builds the tree, which CGAL
+would otherwise build at the first query. Each query asks for k + 1 neighbors and drops the query point.
