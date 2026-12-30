@@ -11,7 +11,8 @@
 //   <div class="bench-machine" data-machine="id">  one machine's page
 // A comparison is always within one run: each configuration's throughput over the baseline's (EBGeometry's
 // default configuration) on the same machine, in the same run, at the same thread count. GPU results are separate
-// tasks (gpu-...): their throughput is the device's, and they are never compared with a CPU result.
+// tasks (gpu-...): their throughput is the device's, and they are never compared with a CPU result. The Kokkos tasks
+// (kokkos-..., gpu-kokkos-...) are those of the ArborX benchmark, whose EBGeometry baseline is its own.
 
 (function () {
   "use strict";
@@ -27,15 +28,22 @@
     "gpu-nearest-neighbor": { title: "Nearest neighbors", page: "comparisons/gpu.html#nearest-neighbors", gpu: true },
     "gpu-closest-point": { title: "Closest point on a mesh", page: "comparisons/gpu.html#closest-point-on-a-mesh", gpu: true },
     "gpu-closest-hit": { title: "Closest-hit rays", page: "comparisons/gpu.html#closest-hit-rays", gpu: true },
+    "kokkos-nearest-neighbor": { title: "Nearest neighbors (Kokkos)", page: "comparisons/kokkos.html#nearest-neighbors" },
+    "kokkos-radius": { title: "Radius search (Kokkos)", page: "comparisons/kokkos.html#radius-search" },
+    "kokkos-closest-hit": { title: "Closest-hit rays (Kokkos)", page: "comparisons/kokkos.html#closest-hit-rays" },
+    "gpu-kokkos-nearest-neighbor": { title: "Nearest neighbors (Kokkos)", page: "comparisons/kokkos.html#on-the-gpu", gpu: true },
+    "gpu-kokkos-radius": { title: "Radius search (Kokkos)", page: "comparisons/kokkos.html#on-the-gpu", gpu: true },
+    "gpu-kokkos-closest-hit": { title: "Closest-hit rays (Kokkos)", page: "comparisons/kokkos.html#on-the-gpu", gpu: true },
   };
 
   const isGpu = (task) => !!(TASKS[task] && TASKS[task].gpu);
 
-  // What a result's input is made of: points for the nearest-neighbor tasks and the builds over points, else triangles.
+  // What a result's input is made of: points for the nearest-neighbor and radius tasks and the builds over points,
+  // else triangles.
+  const POINT_TASKS = ["nearest-neighbor", "gpu-nearest-neighbor", "kokkos-nearest-neighbor", "kokkos-radius",
+    "gpu-kokkos-nearest-neighbor", "gpu-kokkos-radius"];
   const sizeUnitOf = (r) =>
-    r.benchmark === "nearest-neighbor" || r.benchmark === "gpu-nearest-neighbor" || (r.benchmark === "gpu-build" && r.unit === "points")
-      ? "points"
-      : "triangles";
+    POINT_TASKS.includes(r.benchmark) || (r.benchmark === "gpu-build" && r.unit === "points") ? "points" : "triangles";
 
   const VENDORS = { GenuineIntel: "Intel", AuthenticAMD: "AMD", Apple: "Apple" };
 

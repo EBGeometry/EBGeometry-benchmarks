@@ -11,3 +11,4 @@ per machine, and a table of medians.
    closest-point
    closest-hit
    gpu
+   kokkos

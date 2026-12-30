@@ -46,3 +46,18 @@ and copied to the device by the release measured), against cuBQL on the same GPU
    <div class="bench-comparison" data-benchmark="gpu-nearest-neighbor" data-contender="EBGeometry"></div>
    <div class="bench-comparison" data-benchmark="gpu-closest-point" data-contender="EBGeometry"></div>
    <div class="bench-comparison" data-benchmark="gpu-closest-hit" data-contender="EBGeometry"></div>
+
+On Kokkos
+---------
+
+Its point BVH and hash grid and its triangle-mesh BVH against ArborX, on the CPU (one thread and every thread) and on
+the GPU, in float and in double, with a radius search. See the full comparison: :doc:`../comparisons/kokkos`.
+
+.. raw:: html
+
+   <div class="bench-comparison" data-benchmark="kokkos-nearest-neighbor" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="kokkos-radius" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="kokkos-closest-hit" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-kokkos-nearest-neighbor" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-kokkos-radius" data-contender="EBGeometry"></div>
+   <div class="bench-comparison" data-benchmark="gpu-kokkos-closest-hit" data-contender="EBGeometry"></div>

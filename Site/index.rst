@@ -16,7 +16,7 @@ that speed is only compared between libraries that computed the same thing.
    <div class="bench-grid"></div>
 
 On the GPU, libraries are compared only on the same runtime, device, precision and compiler (see
-:doc:`comparisons/gpu`):
+:doc:`comparisons/gpu` and :doc:`comparisons/kokkos`):
 
 .. raw:: html
 
@@ -30,7 +30,8 @@ specialists, built for one kind of query on one kind of geometry; EBGeometry cov
 combinations no specialist answers, such as the distance to a mesh with analytic shapes cut from it. The
 table lists what each library's documentation describes (*Mesh sign*: inside or outside; *CSG*: analytic
 shapes and their combinations); a blank means it does not list it. All of them are header-only, except
-fcpw, which needs Eigen (cuBQL can also be built as a library).
+fcpw, which needs Eigen (cuBQL can also be built as a library), and ArborX, which is built on Kokkos. *Written
+here*: ArborX has no closest-hit query for triangles; the benchmark writes one from its ray traversal.
 
 .. list-table::
    :header-rows: 1
@@ -100,6 +101,13 @@ fcpw, which needs Eigen (cuBQL can also be built as a library).
      - ✓
      -
      - CUDA, HIP
+   * - ArborX
+     - ✓
+     - ✓ (unsigned)
+     -
+     - written here
+     -
+     - Kokkos (CUDA, HIP, SYCL)
 
 Thank you
 ---------
@@ -125,6 +133,9 @@ its authors.
   and GPUs, with a teacher's care for clarity.
 * `cuBQL <https://github.com/NVIDIA/cuBQL>`__, by NVIDIA: fast and general BVH builders and queries on the GPU, with
   a clean way to write a query of one's own.
+* `ArborX <https://github.com/arborx/ArborX>`__, by Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno
+  Turcksin and its other authors: geometric search on every backend of `Kokkos <https://github.com/kokkos/kokkos>`__,
+  for large scientific codes.
 
 The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
 pull request.
