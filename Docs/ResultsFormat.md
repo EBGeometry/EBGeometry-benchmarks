@@ -15,7 +15,7 @@ Top level
 | `run` | `date` (UTC), `mode` (`full`, or `quick`, which measures nothing and cannot be contributed), `duration_s`, `threads` (of the multi-threaded runs), `pinned_cpu`, and `conditions` before and after the run: `load` (1-minute load average), `governor`, `turbo`. |
 | `contributor` | `github` (the account named on the site; optional, filled in by `bench.py submit` from `gh`), `label` (an optional name for the machine). |
 | `machine` | `id` (a hash of the hardware: the same CPU, core count, memory and GPUs give the same id), `os`, `cpu` (`model`, `vendor`, `arch`, `cores`, `threads`, `hybrid`, `max_mhz`, `isa`, `cache_kb` as totals), `memory_gb`, `gpus` (`name`, `driver`, `memory_gb`, `compute_capability`). |
-| `build` | `compiler` (`id`, `version`), `flags`, `build_type`, `native`, `cmake`, `fcpw_simd_width`, and `cuda`: `null` for a build without the GPU benchmark, otherwise its CUDA `compiler` (`id`, `version`), `toolkit`, `architectures` and `flags`. |
+| `build` | `compiler` (`id`, `version`), `flags`, `build_type`, `native`, `cmake`, `fcpw_simd_width`, `cuda`: `null` for a build without the GPU benchmark, otherwise its CUDA `compiler` (`id`, `version`), `toolkit`, `architectures` and `flags`; and `kokkos`: `null` for a build without the ArborX benchmark, otherwise its Kokkos `backends` and `cxx_standard` (absent in older files). |
 | `libraries` | For each library: `version` (a release tag where there is one) and `commit`. EBGeometry's must be a release, `vMAJOR.MINOR.PATCH`. |
 | `results` | The list below. |
 
@@ -29,9 +29,9 @@ One library, in one configuration, doing one query on one input.
 
 | Field | What it holds |
 |---|---|
-| `benchmark` | The task: `nearest-neighbor`, `closest-point`, `closest-hit` on the CPU; `gpu-build`, `gpu-nearest-neighbor`, `gpu-closest-point`, `gpu-closest-hit` on a GPU. |
+| `benchmark` | The task: `nearest-neighbor`, `closest-point`, `closest-hit` on the CPU; `gpu-build`, `gpu-nearest-neighbor`, `gpu-closest-point`, `gpu-closest-hit` on a GPU; and the ArborX benchmark's, each with its own EBGeometry baseline: `kokkos-nearest-neighbor`, `kokkos-radius`, `kokkos-closest-hit` on the CPU, `gpu-kokkos-nearest-neighbor`, `gpu-kokkos-radius`, `gpu-kokkos-closest-hit` on a GPU. |
 | `input` | `name`, `size` (points or triangles), `seed`. |
-| `query`, `queries`, `unit` | The query (`nearest-k8`, `closest-point-shell`, `closest-hit-incoherent`, ...), how many, and what the throughput counts (`queries`, `rays`). |
+| `query`, `queries`, `unit` | The query (`nearest-k8`, `within-r32`, `closest-point-shell`, `closest-hit-incoherent`, ...), how many, and what the throughput counts (`queries`, `rays`). |
 | `precision` | `float` or `double`. |
 | `device` | `cpu` or `gpu`: where the queries (or the build) ran. Absent in schema 1, meaning `cpu`. |
 | `contender`, `configuration` | The library, and its configuration: `name` and the `params` that select code. |
