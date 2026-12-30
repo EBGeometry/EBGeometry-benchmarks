@@ -99,6 +99,29 @@ jobs:
       - name: Run them (quick mode) and check the answers
         run: python3 bench.py run --quick --only NearestNeighbor,MeshSDF,RayTracing
 
+  # libigl in the CPU benchmarks: Submodules/libigl and Submodules/eigen (header-only), then a quick run of the two
+  # benchmarks libigl joins, whose answers must agree.
+  libigl:
+    name: Build and run the CPU benchmarks with libigl (quick)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch submodules
+        run: |
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/libigl Submodules/eigen Submodules/common-3d-test-models Submodules/fcpw Submodules/TriangleMeshDistance Submodules/tinybvh
+          git -C Submodules/fcpw submodule update --init --depth 1 deps/eigen
+
+      - name: Configure (with libigl)
+        run: cmake -S . -B build -DBENCHMARKS_LIBIGL=ON
+
+      - name: Build
+        run: cmake --build build --target MeshSDF RayTracing --parallel $(nproc)
+
+      - name: Run them (quick mode) and check the answers
+        run: python3 bench.py run --quick --only MeshSDF,RayTracing
+
   Results:
     name: Check the results files
     runs-on: ubuntu-24.04
@@ -141,7 +164,7 @@ jobs:
     # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
     # succeeded.
     if: always()
-    needs: [Lint, Benchmark, ArborX, CGAL, Results, Site]
+    needs: [Lint, Benchmark, ArborX, CGAL, libigl, Results, Site]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every dependency to have succeeded

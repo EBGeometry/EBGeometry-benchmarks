@@ -62,6 +62,18 @@ makeSignedDistance(const std::vector<double>& a_xyz);
 std::vector<double>
 signedDistances(const std::vector<double>& a_xyz, const std::vector<double>& a_points, int a_threads);
 
+// What decides whether Side_of_triangle_mesh can referee the signs: whether the welded mesh is closed (its
+// precondition) and whether it intersects itself (Polygon Mesh Processing's does_self_intersect()). On a closed mesh
+// free of self-intersections, inside and outside are defined, and CGAL decides them with exact predicates.
+struct Certificate
+{
+  bool closed           = false;
+  bool selfIntersecting = false;
+};
+
+Certificate
+certify(const std::vector<double>& a_xyz);
+
 // CGAL's version, e.g. "6.2.1".
 std::string
 version();

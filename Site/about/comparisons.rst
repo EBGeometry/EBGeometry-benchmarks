@@ -21,7 +21,8 @@ correct how it is configured here.
 flags, for the machine it runs on. ArborX, which needs Kokkos and C++20, is built in a project of its own within that
 build, by the same compilers (see :doc:`../comparisons/kokkos`). CGAL's code is compiled in translation units of its
 own, with the flags its CMake configuration adds (``-frounding-math`` with GCC, which its exact predicates need), so
-that they do not reach the other libraries.
+that they do not reach the other libraries. libigl's code is compiled in translation units of its own too, with the
+same flags as the others', and with its own Eigen, which never meets the Eigen that fcpw brings.
 
 **Measured on one thread and on every thread.** Each query set runs on one thread, then on every hardware
 thread (the same thread harness for every library; ArborX runs on Kokkos's Serial and OpenMP backends instead, so its
@@ -43,8 +44,10 @@ fast. The charts draw one dot per machine on a logarithmic scale, so that 2× an
 mark the median over the machines.
 
 **Precision groups.** Some libraries work in one precision only (fcpw in float, TriangleMeshDistance and CGAL's mesh
-kernels in double): EBGeometry runs in both, and each library is compared with EBGeometry in its own precision. The
-ray comparison is in float only; CGAL takes part in it computing in double, from the same float input.
+kernels in double), and libigl's distances run in double, the precision of its default matrices: EBGeometry runs in
+both, and each library is compared with EBGeometry in its own precision. The ray comparison is in float only; CGAL
+takes part in it computing in double, from the same float input, and libigl with float matrices (its triangle test in
+double).
 
 **GPUs.** On a CPU every library runs on the same cores, through the same compiler and flags, so a ratio measures the
 library. On a GPU, libraries are put side by side only when that still holds: the same runtime (CUDA with CUDA, HIP

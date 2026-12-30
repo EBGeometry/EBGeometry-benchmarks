@@ -2,7 +2,8 @@ RayTracing
 ==========
 
 Closest-hit rays against a triangle mesh: EBGeometry's `TriMeshSDF` traced with `firstHit()` next to
-[tinybvh](https://github.com/jbikker/tinybvh), a header-only BVH library for ray tracing triangles. The
+[tinybvh](https://github.com/jbikker/tinybvh), a header-only BVH library for ray tracing triangles (and, in builds
+with them, CGAL's `AABB_tree` and libigl's `igl::AABB`). The
 scene is read once by EBGeometry's reader into one triangle list; each library then builds its own
 structure over the same triangles, in the same order, and answers the same rays.
 
@@ -31,12 +32,18 @@ Configurations:
 | tinybvh `BVH8_CPU` | its 8-wide CPU layout (AVX2) |
 | CGAL `AABB_tree` | with `-DBENCHMARKS_CGAL=ON`: an `AABB_tree` of `AABB_triangle_primitive_3` over a vector of `Triangle_3`, in `Exact_predicates_inexact_constructions_kernel` (Epick), traced with `first_intersection()` |
 | CGAL `AABB_tree, Simple_cartesian` | the same in `Simple_cartesian<double>`, which the AABB tree's documentation names as its fastest kernel |
+| libigl `AABB` | with `-DBENCHMARKS_LIBIGL=ON`: an `igl::AABB<Eigen::MatrixXf, 3>` over the triangles (a soup, three vertices per triangle, in the scene's order), built with `init()`, traced with `intersect_ray()`, which returns the first hit |
 
 EBGeometry builds with its default for `readIntoTriMeshSDF`: binned SAH, at most four groups of W
 triangles per leaf. CGAL's tree is binary, one triangle per leaf, built by median splits along the longest axis
 (single-threaded); its build includes converting the triangles to CGAL's, leaving out exactly degenerate ones (which
 its AABB tree must not be given, and no ray crosses). CGAL computes in double: the float triangles and rays convert
-to double exactly, and its hit distance is rounded to float for the checks.
+to double exactly, and its hit distance is rounded to float for the checks. libigl's tree is binary too, one triangle
+per leaf, built by median splits of the triangles' barycenters along the longest axis (single-threaded); it holds the
+float triangles, and tests a ray against a triangle in double (Moller and Trumbore's test on the vertices and the ray
+converted to double), returning t in float. libigl is used header-only, with its core only (MPL-2.0), and
+`IGL_PARALLEL_FOR_FORCE_SERIAL` defined for its translation unit, so that it starts no threads of its own: the
+harness runs its rays, one per call, like every other library's.
 
 Cross-checks
 ------------
@@ -85,6 +92,9 @@ tests triangles, and the sign of the distance plays no part. The differences:
 * CGAL's `first_intersection()` constructs the crossing (a point, or a segment for a ray in a triangle's plane) and
   returns it with the triangle; t is the crossing's distance from the origin. With Epick, whether a ray crosses a
   triangle is decided with exact predicates, so it neither misses through a crack nor crosses outside a triangle.
+* libigl's `intersect_ray()` returns the first hit's triangle, t and barycentrics, for t > 0. Its triangle test
+  (`intersect_triangle1`) is not widened, and rejects a ray whose angle with the triangle's plane makes the test's
+  determinant smaller than 1e-6 in magnitude (an absolute threshold, in the scene's units).
 
 Building and running
 --------------------
@@ -99,7 +109,8 @@ It is built with the others from the repository's top level (see the top-level `
 `build/bin/RayTracing`. Each library is compiled in a translation unit of its own, all three with the
 same flags (EBGeometry requires one set of SIMD flags per program). With `-DBENCHMARKS_CGAL=ON` (see the top-level
 `README.md`), `CGALRays.cpp` adds CGAL, compiled with the flags CGAL's CMake configuration adds to those
-(`-frounding-math` with GCC), which reach no other translation unit.
+(`-frounding-math` with GCC), which reach no other translation unit. With `-DBENCHMARKS_LIBIGL=ON`,
+`LibiglRays.cpp` adds libigl, with the same flags and Eigen from `Submodules/eigen`.
 
 Without arguments, the program traces the armadillo of `common-3d-test-models` (99,976 triangles); CI
 runs it that way. The results below are for two standard ray-tracing scenes, which are not in the
@@ -130,7 +141,7 @@ camera in the atrium, looking along it; the default (`outside`) views the whole 
 `--pin-cpu` pins the single-thread runs to one CPU (on a hybrid CPU, pick a performance core). Run
 `build/bin/RayTracing --help` for the other options (frame size, ray counts, repetitions, threads, and
 `--configs`, which also takes `eb4:G`/`eb8:G` for EBGeometry leaves of at most G groups of W triangles, and, in a
-build with CGAL, `cgal` and `cgal-sc` for its two kernels).
+build with CGAL, `cgal` and `cgal-sc` for its two kernels, and in a build with libigl, `igl`).
 
 Representative result (one machine, illustrative -- numbers vary widely across machines, compilers,
 and ISAs; re-run rather than quote)

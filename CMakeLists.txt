@@ -173,6 +173,56 @@ if(BENCHMARKS_CGAL)
   set(BENCHMARK_CGAL_JSON "{\"boost\": \"${BOOST_VERSION}\", \"exact_number_type\": \"Boost.Multiprecision\"}")
 endif()
 
+# libigl in the CPU benchmarks, off by default: with BENCHMARKS_LIBIGL, MeshSDF and RayTracing also run libigl (its
+# igl::AABB, and its signed distances by each sign method of igl::signed_distance), header-only, from
+# Submodules/libigl (a release) and Submodules/eigen (the Eigen release that libigl's own build fetches). Only libigl's
+# core is used (MPL-2.0): nothing from igl::copyleft or its other optional modules.
+#
+# libigl's code is compiled in translation units of its own (an object library per benchmark), with the same flags as
+# the others' and two definitions:
+#   - IGL_PARALLEL_FOR_FORCE_SERIAL: igl::parallel_for runs serially, so that libigl starts no threads of its own; the
+#     suite's harness runs its queries, one per call, on one thread and on every thread, and its builds are
+#     single-threaded, like the other libraries' in these benchmarks.
+#   - Eigen=BenchmarksLibiglEigen: Eigen's namespace, renamed in these translation units. MeshSDF's main.cpp includes
+#     fcpw's own Eigen, another version: the same Eigen template instantiated from two versions' definitions in one
+#     program would break the one-definition rule.
+option(BENCHMARKS_LIBIGL "Add libigl to the CPU benchmarks (needs Submodules/libigl and Submodules/eigen)" OFF)
+set(BENCHMARK_LIBIGL_JSON null)
+if(BENCHMARKS_LIBIGL)
+  if(NOT EXISTS ${SUBMODULES}/libigl/include/igl/AABB.h OR NOT EXISTS ${SUBMODULES}/eigen/Eigen/Core)
+    message(FATAL_ERROR "BENCHMARKS_LIBIGL: Submodules/libigl or Submodules/eigen is missing: run git submodule update "
+                        "--init Submodules/libigl Submodules/eigen")
+  endif()
+
+  find_package(Git QUIET)
+  set(LIBIGL_VERSION unknown)
+  if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} describe --tags --always WORKING_DIRECTORY ${SUBMODULES}/libigl
+                    OUTPUT_VARIABLE LIBIGL_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  endif()
+
+  # One object library per benchmark, with only libigl's and Eigen's headers; its objects are linked into the benchmark.
+  function(add_libigl_side name)
+    if(NOT TARGET ${name})
+      return()
+    endif()
+    list(TRANSFORM ARGN PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/${name}/)
+    add_library(${name}Libigl OBJECT ${ARGN})
+    target_compile_features(${name}Libigl PRIVATE cxx_std_17)
+    set_target_properties(${name}Libigl PROPERTIES CXX_EXTENSIONS OFF)
+    target_include_directories(${name}Libigl SYSTEM PRIVATE ${SUBMODULES}/libigl/include ${SUBMODULES}/eigen)
+    target_compile_definitions(${name}Libigl PRIVATE BENCHMARKS_WITH_LIBIGL IGL_PARALLEL_FOR_FORCE_SERIAL
+                               Eigen=BenchmarksLibiglEigen LIBIGL_VERSION_STRING="${LIBIGL_VERSION}")
+    target_sources(${name} PRIVATE $<TARGET_OBJECTS:${name}Libigl>)
+    target_compile_definitions(${name} PRIVATE BENCHMARKS_WITH_LIBIGL)
+  endfunction()
+
+  add_libigl_side(MeshSDF LibiglSide.cpp)
+  add_libigl_side(RayTracing LibiglRays.cpp)
+
+  set(BENCHMARK_LIBIGL_JSON "{\"header_only\": true, \"parallel_for\": \"serial\"}")
+endif()
+
 # The GPU benchmark: EBGeometry and cuBQL on the same GPU, each library in its own translation unit (with only its
 # own headers), through the same CUDA compiler and flags.
 if(BENCHMARKS_CUDA)
@@ -308,6 +358,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/build-info.json
   \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH},
   \"cuda\": ${BENCHMARK_CUDA_JSON},
   \"kokkos\": ${BENCHMARK_KOKKOS_JSON},
-  \"cgal\": ${BENCHMARK_CGAL_JSON}
+  \"cgal\": ${BENCHMARK_CGAL_JSON},
+  \"libigl\": ${BENCHMARK_LIBIGL_JSON}
 }
 ")

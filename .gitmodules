@@ -34,3 +34,9 @@
 [submodule "Submodules/cgal"]
 	path = Submodules/cgal
 	url = https://github.com/CGAL/cgal.git
+[submodule "Submodules/libigl"]
+	path = Submodules/libigl
+	url = https://github.com/libigl/libigl.git
+[submodule "Submodules/eigen"]
+	path = Submodules/eigen
+	url = https://gitlab.com/libeigen/eigen.git
