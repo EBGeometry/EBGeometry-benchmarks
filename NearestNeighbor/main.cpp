@@ -18,6 +18,7 @@
 //   - Queries run on one thread, then on every thread (static chunks; the structures are read-only).
 //   - Builds run on one thread (kd3 is compiled without OpenMP).
 // EBGeometry's batch query (allNearestNeighbors(), one thread) is reported as a configuration of its own.
+// With -DBENCHMARKS_CGAL=ON, CGAL's Spatial_searching k-d tree (https://www.cgal.org) joins, in CGALSide.cpp.
 // Every library's squared distances are checked against a double-precision brute force on a sample.
 
 #include <cmath>
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -39,6 +41,10 @@
 #include "picoflann.h"
 
 #include "../Common/Bench.hpp"
+
+#if defined(BENCHMARKS_WITH_CGAL)
+#include "CGALSide.hpp"
+#endif
 
 namespace {
 
@@ -484,6 +490,34 @@ struct Kd3
   }
 };
 
+#if defined(BENCHMARKS_WITH_CGAL)
+// CGAL's k-d tree (CGALSide.cpp), from the same points as three coordinates each (untimed, like the others' input).
+template <class T>
+struct Cgal
+{
+  std::vector<T>                      xyz;
+  std::unique_ptr<CGALSide::Cloud<T>> cloud;
+
+  void
+  build()
+  {
+    cloud->build();
+  }
+
+  void
+  knn(const uint32_t a_i, const std::size_t a_k, double* a_d2) const
+  {
+    cloud->knn(a_i, a_k, a_d2);
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return std::nullopt;
+  }
+};
+#endif
+
 // EBGeometry's batch query of every point's neighbors, on one thread: a configuration of its own.
 template <class T>
 void
@@ -572,6 +606,30 @@ runInput(const std::string&               a_name,
     Kd3<T> lib{points, {}};
     run(lib, w, "kd3", "KD-tree", {}, false, a_opt, a_out);
   }
+
+#if defined(BENCHMARKS_WITH_CGAL)
+  {
+    Cgal<T> lib;
+    lib.xyz.reserve(3 * points.size());
+
+    for (const auto& p : points) {
+      lib.xyz.insert(lib.xyz.end(), {p[0], p[1], p[2]});
+    }
+
+    lib.cloud = CGALSide::makeCloud(lib.xyz);
+    run(lib,
+        w,
+        "CGAL",
+        "KD-tree",
+        {{"kernel", std::string("Simple_cartesian<") + (std::is_same_v<T, float> ? "float" : "double") + ">"},
+         {"splitter", "Sliding_midpoint"},
+         {"bucket_size", std::to_string(CGALSide::bucketSize())},
+         {"query", "Orthogonal_k_neighbor_search"}},
+        false,
+        a_opt,
+        a_out);
+  }
+#endif
 
   std::printf(", done\n");
 }

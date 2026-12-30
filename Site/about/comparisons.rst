@@ -11,14 +11,17 @@ precision. Each library builds its own structure, as its documentation describes
 format is part of its build.
 
 **Each library at its best, and at its default.** A library runs in its default configuration and, where its
-documentation names a faster one, in that too (fcpw's vectorized BVH, tinybvh's wide BVH layouts). EBGeometry
+documentation names a faster one, in that too (fcpw's vectorized BVH, tinybvh's wide BVH layouts, CGAL's
+``Simple_cartesian`` kernel). EBGeometry
 runs in its default configuration, the **baseline**, and in the one tuned to the host's SIMD width. Every
 parameter that selects code is recorded with the results. The maintainers of every library are welcome to
 correct how it is configured here.
 
 **The same compiler and flags.** Everything is compiled in one build, with the same compiler and the same
 flags, for the machine it runs on. ArborX, which needs Kokkos and C++20, is built in a project of its own within that
-build, by the same compilers (see :doc:`../comparisons/kokkos`).
+build, by the same compilers (see :doc:`../comparisons/kokkos`). CGAL's code is compiled in translation units of its
+own, with the flags its CMake configuration adds (``-frounding-math`` with GCC, which its exact predicates need), so
+that they do not reach the other libraries.
 
 **Measured on one thread and on every thread.** Each query set runs on one thread, then on every hardware
 thread (the same thread harness for every library; ArborX runs on Kokkos's Serial and OpenMP backends instead, so its
@@ -39,8 +42,9 @@ the same machine, in the same run, at the same thread count. 2× means twice as 
 fast. The charts draw one dot per machine on a logarithmic scale, so that 2× and 0.5× are as far from 1×, and
 mark the median over the machines.
 
-**Precision groups.** Some libraries work in one precision only (fcpw in float, TriangleMeshDistance in
-double): EBGeometry runs in both, and each library is compared with EBGeometry in its own precision.
+**Precision groups.** Some libraries work in one precision only (fcpw in float, TriangleMeshDistance and CGAL's mesh
+kernels in double): EBGeometry runs in both, and each library is compared with EBGeometry in its own precision. The
+ray comparison is in float only; CGAL takes part in it computing in double, from the same float input.
 
 **GPUs.** On a CPU every library runs on the same cores, through the same compiler and flags, so a ratio measures the
 library. On a GPU, libraries are put side by side only when that still holds: the same runtime (CUDA with CUDA, HIP

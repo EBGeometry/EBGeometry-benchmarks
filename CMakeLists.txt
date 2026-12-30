@@ -98,6 +98,81 @@ add_benchmark(RayTracing
   REQUIRES tinybvh/tiny_bvh.h common-3d-test-models/data
   INCLUDES ${SUBMODULES}/tinybvh)
 
+# CGAL in the CPU benchmarks, off by default: with BENCHMARKS_CGAL, NearestNeighbor, MeshSDF and RayTracing also run
+# CGAL (its Spatial_searching k-d tree, its AABB_tree with Side_of_triangle_mesh), from Submodules/cgal, a release. CGAL
+# needs Boost's headers: a pinned Boost release is downloaded into build/cgal/ and checked against its published
+# checksum (nothing is installed). The exact number type behind CGAL's exact predicates is Boost.Multiprecision's on
+# every machine (CGAL_DISABLE_GMP), so that a machine with GMP installed runs the same code as one without.
+#
+# CGAL's code is compiled in translation units of its own (an object library per benchmark), with the flags CGAL's
+# CMake configuration asks for (with GCC, -frounding-math, which its interval arithmetic needs); the other libraries'
+# translation units are compiled exactly as without CGAL.
+option(BENCHMARKS_CGAL "Add CGAL to the CPU benchmarks (needs Submodules/cgal; downloads Boost's headers)" OFF)
+set(BENCHMARK_CGAL_JSON null)
+if(BENCHMARKS_CGAL)
+  if(NOT EXISTS ${SUBMODULES}/cgal/CGALConfig.cmake)
+    message(FATAL_ERROR "BENCHMARKS_CGAL: Submodules/cgal is missing: run git submodule update --init Submodules/cgal")
+  endif()
+
+  set(BOOST_VERSION 1.90.0)
+  set(BOOST_ARCHIVE boost-${BOOST_VERSION}-b2-nodocs.tar.xz)
+  set(BOOST_SHA256 9e6bee9ab529fb2b0733049692d57d10a72202af085e553539a05b4204211a6f)
+  set(CGAL_DEPS_DIR ${CMAKE_BINARY_DIR}/cgal)
+  set(BOOST_DIR ${CGAL_DEPS_DIR}/boost-${BOOST_VERSION})
+
+  if(NOT EXISTS ${BOOST_DIR}/boost/version.hpp)
+    message(STATUS "Downloading Boost ${BOOST_VERSION} (headers for CGAL)")
+    file(DOWNLOAD https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/${BOOST_ARCHIVE}
+         ${CGAL_DEPS_DIR}/${BOOST_ARCHIVE} EXPECTED_HASH SHA256=${BOOST_SHA256} STATUS status)
+    list(GET status 0 code)
+    if(NOT code EQUAL 0)
+      message(FATAL_ERROR "BENCHMARKS_CGAL: could not download Boost ${BOOST_VERSION}: ${status}")
+    endif()
+    file(ARCHIVE_EXTRACT INPUT ${CGAL_DEPS_DIR}/${BOOST_ARCHIVE} DESTINATION ${CGAL_DEPS_DIR} PATTERNS boost-${BOOST_VERSION}/boost)
+    file(REMOVE ${CGAL_DEPS_DIR}/${BOOST_ARCHIVE})
+  endif()
+
+  # A configuration file for the headers, so that CGAL's find_package(Boost) finds them with any CMake (from 3.30 on,
+  # find_package(Boost) looks only for a configuration file, which a header-only Boost does not have).
+  file(WRITE ${CGAL_DEPS_DIR}/boost-config/BoostConfig.cmake
+    "set(Boost_VERSION ${BOOST_VERSION})\nset(Boost_VERSION_STRING ${BOOST_VERSION})\n"
+    "set(Boost_INCLUDE_DIRS \"${BOOST_DIR}\")\nset(Boost_LIBRARIES \"\")\n"
+    "if(NOT TARGET Boost::headers)\n  add_library(Boost::headers INTERFACE IMPORTED)\n"
+    "  set_target_properties(Boost::headers PROPERTIES INTERFACE_INCLUDE_DIRECTORIES \"${BOOST_DIR}\")\n"
+    "  add_library(Boost::boost INTERFACE IMPORTED)\n"
+    "  set_target_properties(Boost::boost PROPERTIES INTERFACE_LINK_LIBRARIES Boost::headers)\nendif()\n")
+  file(WRITE ${CGAL_DEPS_DIR}/boost-config/BoostConfigVersion.cmake
+    "set(PACKAGE_VERSION ${BOOST_VERSION})\n"
+    "if(PACKAGE_FIND_VERSION VERSION_GREATER PACKAGE_VERSION)\n  set(PACKAGE_VERSION_COMPATIBLE FALSE)\n"
+    "else()\n  set(PACKAGE_VERSION_COMPATIBLE TRUE)\n  if(PACKAGE_FIND_VERSION VERSION_EQUAL PACKAGE_VERSION)\n"
+    "    set(PACKAGE_VERSION_EXACT TRUE)\n  endif()\nendif()\n")
+  set(Boost_DIR ${CGAL_DEPS_DIR}/boost-config CACHE PATH "Boost's configuration (the headers BENCHMARKS_CGAL downloads)" FORCE)
+  set(Boost_NO_SYSTEM_PATHS ON)
+
+  set(CGAL_DISABLE_GMP ON CACHE BOOL "CGAL without GMP: Boost.Multiprecision's exact number types" FORCE)
+  find_package(CGAL REQUIRED CONFIG PATHS ${SUBMODULES}/cgal NO_DEFAULT_PATH)
+
+  # One object library per benchmark, with CGAL's usage requirements; its objects are linked into the benchmark.
+  function(add_cgal_side name)
+    if(NOT TARGET ${name})
+      return()
+    endif()
+    list(TRANSFORM ARGN PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/${name}/)
+    add_library(${name}CGAL OBJECT ${ARGN})
+    set_target_properties(${name}CGAL PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(${name}CGAL PRIVATE CGAL::CGAL)
+    target_sources(${name} PRIVATE $<TARGET_OBJECTS:${name}CGAL>)
+    target_compile_definitions(${name} PRIVATE BENCHMARKS_WITH_CGAL)
+    target_compile_definitions(${name}CGAL PRIVATE BENCHMARKS_WITH_CGAL)
+  endfunction()
+
+  add_cgal_side(NearestNeighbor CGALSide.cpp)
+  add_cgal_side(MeshSDF CGALSide.cpp)
+  add_cgal_side(RayTracing CGALRays.cpp)
+
+  set(BENCHMARK_CGAL_JSON "{\"boost\": \"${BOOST_VERSION}\", \"exact_number_type\": \"Boost.Multiprecision\"}")
+endif()
+
 # The GPU benchmark: EBGeometry and cuBQL on the same GPU, each library in its own translation unit (with only its
 # own headers), through the same CUDA compiler and flags.
 if(BENCHMARKS_CUDA)
@@ -232,6 +307,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/build-info.json
   \"cmake\": \"${CMAKE_VERSION}\",
   \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH},
   \"cuda\": ${BENCHMARK_CUDA_JSON},
-  \"kokkos\": ${BENCHMARK_KOKKOS_JSON}
+  \"kokkos\": ${BENCHMARK_KOKKOS_JSON},
+  \"cgal\": ${BENCHMARK_CGAL_JSON}
 }
 ")

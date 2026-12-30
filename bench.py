@@ -59,6 +59,7 @@ LIBRARIES = {
     "cuBQL": "Submodules/cuBQL",
     "ArborX": "Submodules/ArborX",
     "Kokkos": "Submodules/kokkos",
+    "CGAL": "Submodules/cgal",
 }
 
 

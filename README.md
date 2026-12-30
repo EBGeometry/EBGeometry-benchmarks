@@ -21,14 +21,18 @@ part that transfers across machines even when the timings do not.
 * [`NearestNeighbor/`](NearestNeighbor/README.md) — every point's 1 and 8 nearest neighbors in a point cloud:
   EBGeometry's `PointCloudBVH`/`PointCloudHashGrid` vs
   [nanoflann](https://github.com/jlblancoc/nanoflann),
-  [picoflann](https://github.com/rmsalinas/picoflann), and
-  [kd3](https://github.com/KaruroChori/kd3).
+  [picoflann](https://github.com/rmsalinas/picoflann),
+  [kd3](https://github.com/KaruroChori/kd3), and, in builds with CGAL, [CGAL](https://www.cgal.org)'s
+  `Orthogonal_k_neighbor_search`.
 * [`MeshSDF/`](MeshSDF/README.md) — closest-point on a triangle mesh: EBGeometry's `TriMeshSDF` vs
-  [fcpw](https://github.com/rohan-sawhney/fcpw) and
-  [TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance).
+  [fcpw](https://github.com/rohan-sawhney/fcpw),
+  [TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance), and, in builds with
+  CGAL, CGAL's `AABB_tree`, unsigned and signed (with `Side_of_triangle_mesh`); CGAL's exact inside test also
+  referees every library's sign.
 * [`RayTracing/`](RayTracing/README.md) — closest-hit rays on a triangle mesh: EBGeometry's
   `TriMeshSDF` (`firstHit()`) vs [tinybvh](https://github.com/jbikker/tinybvh)'s binary and wide CPU
-  BVHs, coherent and incoherent rays, on one thread and all threads.
+  BVHs, and, in builds with CGAL, CGAL's `AABB_tree` (`first_intersection()`), coherent and incoherent rays, on one
+  thread and all threads.
 * [`GPU/`](GPU/README.md) — the same tasks on an NVIDIA GPU, with BVH builds: EBGeometry vs
   [cuBQL](https://github.com/NVIDIA/cuBQL), every builder of each, the queries timed on every tree. Built only on
   request (`-DBENCHMARKS_CUDA=ON`).
@@ -82,6 +86,23 @@ The ArborX benchmark is built only on request too. It compiles Kokkos and ArborX
 cmake -S . -B build -DBENCHMARKS_ARBORX=ON [-DBENCHMARKS_CUDA=ON]
 cmake --build build --parallel
 ```
+
+CGAL joins the CPU benchmarks on request too (`NearestNeighbor`, `MeshSDF` and `RayTracing` then also run it). It
+is a submodule (`Submodules/cgal`, a release), and needs Boost's headers, which the build downloads at a pinned release
+into `build/cgal/` and checks against its published checksum; nothing is installed, and GMP is not needed (CGAL's
+exact number types are then Boost.Multiprecision's, on every machine). CGAL's code is compiled in translation units of
+its own, with the flags its CMake configuration asks for, so that the other libraries are compiled exactly as
+without it:
+
+```bash
+git submodule update --init Submodules/cgal
+cmake -S . -B build -DBENCHMARKS_CGAL=ON
+cmake --build build --parallel
+```
+
+The CGAL packages used (the AABB tree, Polygon Mesh Processing, spatial searching) are under the GPL-3.0-or-later (or
+a commercial license from GeometryFactory). The suite contains no CGAL code and distributes no binaries: CGAL is
+built locally, on the machine that runs the benchmarks.
 
 Running
 -------
@@ -159,8 +180,11 @@ Thank you
 
 Every library compared here is excellent work, shared freely by its authors: nanoflann (Jose Luis Blanco-Claraco,
 from FLANN by Marius Muja and David G. Lowe), picoflann (rmsalinas), kd3 (KaruroChori), fcpw (Rohan Sawhney),
-TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh (Jacco Bikker), cuBQL (NVIDIA) and
-ArborX (Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno Turcksin and its other authors), on Kokkos.
+TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh (Jacco Bikker), cuBQL (NVIDIA),
+ArborX (Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno Turcksin and its other authors), on Kokkos, and
+CGAL (the CGAL Open Source Project; its AABB tree by Pierre Alliez, Stéphane Tayeb and Camille Wormser, its spatial
+searching by Hans Tangelder and Andreas Fabri, its Polygon Mesh Processing by Sébastien Loriot, Jane Tournois, Ilker
+O. Yaz and their co-authors).
 They are here because they are among the best at what they do. Their maintainers are welcome to correct how each is
 configured or described: open an issue or a pull request.
 
@@ -169,4 +193,5 @@ License
 
 GPL-3.0-or-later, matching EBGeometry; see `LICENSE`. The contributed results under `results/` are CC-BY-4.0
 (`LICENSES/CC-BY-4.0.txt`). The comparison libraries under `Submodules/`
-carry their own licenses.
+carry their own licenses; CGAL's packages used here are GPL-3.0-or-later (see "Building"), and Boost, which the CGAL
+build downloads, is under the Boost Software License.

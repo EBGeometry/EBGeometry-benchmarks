@@ -17,6 +17,11 @@
 // that each group has its baseline. EBGeometry computes a signed distance (its purpose) and the others
 // an unsigned one; the comparison is on the unsigned distance, which is checked against a double
 // brute force over every triangle on a sample of each query set.
+//
+// With -DBENCHMARKS_CGAL=ON, CGAL (https://www.cgal.org) joins the double group: its AABB_tree (unsigned), and its
+// AABB_tree with Side_of_triangle_mesh (signed, the way CGAL's users compute a signed distance), in CGALSide.cpp.
+// CGAL's exact inside/outside test then also referees the other libraries' signs on every query (untimed, printed):
+// how often, and how near the surface, each library's sign differs from it.
 
 #ifndef BENCHMARK_MODELS_DIR
 #define BENCHMARK_MODELS_DIR "../Submodules/common-3d-test-models/data"
@@ -27,8 +32,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -38,6 +46,10 @@
 #include <tmd/TriangleMeshDistance.h>
 
 #include "../Common/Bench.hpp"
+
+#if defined(BENCHMARKS_WITH_CGAL)
+#include "CGALSide.hpp"
+#endif
 
 namespace {
 
@@ -422,6 +434,166 @@ struct Tmd
   }
 };
 
+#if defined(BENCHMARKS_WITH_CGAL)
+// A CGAL structure (CGALSide.cpp); the comparison uses the unsigned distance.
+struct Cgal
+{
+  std::unique_ptr<CGALSide::Mesh> mesh;
+
+  void
+  build()
+  {
+    mesh->build();
+  }
+
+  double
+  distance(const D3& p) const
+  {
+    return std::abs(mesh->distance(p.x, p.y, p.z));
+  }
+
+  std::optional<std::size_t>
+  memoryBytes() const
+  {
+    return std::nullopt;
+  }
+};
+
+// TriangleMeshDistance over the mesh with its exact duplicate vertices merged, as its signed distance needs.
+tmd::TriangleMeshDistance
+weldedTmd(const Mesh& a_mesh)
+{
+  std::map<std::tuple<double, double, double>, int> index;
+  std::vector<double>                               vertices;
+  std::vector<int>                                  triangles;
+
+  for (const auto& p : a_mesh.v) {
+    const auto it = index.emplace(std::make_tuple(p.x, p.y, p.z), int(vertices.size() / 3));
+
+    if (it.second) {
+      vertices.insert(vertices.end(), {p.x, p.y, p.z});
+    }
+
+    triangles.push_back(it.first->second);
+  }
+
+  return tmd::TriangleMeshDistance(vertices.data(), vertices.size() / 3, triangles.data(), triangles.size() / 3);
+}
+
+// Points for the sign comparison only: very near the surface, where signs are hard. From a random point of a random
+// triangle (inside it, on one of its edges, or at one of its vertices, a third each: where the sign of a pseudonormal
+// changes), in a random direction, at a distance log-uniform from 1e-10 to 1e-3 of the box's diagonal.
+std::vector<D3>
+nearSurfacePoints(const Mesh& a_mesh, const std::size_t a_n)
+{
+  Bench::Rng      rng{QuerySeed + 2};
+  std::vector<D3> out;
+  out.reserve(a_n);
+
+  for (std::size_t i = 0; i < a_n; i++) {
+    const std::size_t t = std::size_t(rng.uniform() * double(a_mesh.size()));
+    const D3          a = a_mesh.v[3 * t], b = a_mesh.v[3 * t + 1], c = a_mesh.v[3 * t + 2];
+    double            u = rng.uniform();
+    double            v = rng.uniform();
+
+    if (i % 3 == 1) {
+      v = 0.0; // on the edge a-b
+    }
+    else if (i % 3 == 2) {
+      u = v = 0.0; // at the vertex a
+    }
+    else if (u + v > 1.0) {
+      u = 1.0 - u;
+      v = 1.0 - v;
+    }
+
+    const D3     p  = a + u * (b - a) + v * (c - a);
+    const double dx = rng.normal(), dy = rng.normal(), dz = rng.normal();
+    const double len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const double r   = a_mesh.diagonal() * std::pow(10.0, -10.0 + 7.0 * rng.uniform()) / (len > 0.0 ? len : 1.0);
+    out.push_back({p.x + r * dx, p.y + r * dy, p.z + r * dz});
+  }
+
+  return out;
+}
+
+// The sign comparison: each library's inside/outside answer against CGAL's Side_of_triangle_mesh, on every query of
+// both sets and on nearSurfacePoints(). A point CGAL puts on the surface is not compared. Disagreements are counted by the point's distance from
+// the surface, relative to the box's diagonal.
+struct SignTally
+{
+  // Below 1e-9, 1e-8, 1e-7, 1e-6 and 1e-3 of the diagonal, and beyond.
+  static constexpr int    Bands                = 6;
+  static constexpr double BandEdges[Bands - 1] = {1.0e-9, 1.0e-8, 1.0e-7, 1.0e-6, 1.0e-3};
+
+  std::string              name;
+  std::size_t              compared = 0;
+  std::size_t              differ   = 0;
+  std::size_t              band[Bands]{};
+  double                   farthest = 0.0; // the largest distance of a difference, of the diagonal
+  std::vector<std::string> examples;
+};
+
+struct SignReferee
+{
+  std::vector<D3>     points;   // every query of both sets
+  std::vector<double> distance; // CGAL's signed distance of each (empty: the mesh is not closed)
+  std::size_t         onSurface = 0;
+  double              diagonal  = 0.0;
+
+  // a_inside(p): whether the library puts p inside (its sign), evaluated on a_threads threads.
+  template <class Inside>
+  SignTally
+  tally(const std::string& a_name, Inside&& a_inside, const int a_threads) const
+  {
+    std::vector<char> inside(points.size(), 0);
+    Bench::parallelChunks(points.size(), a_threads, Chunk, [&](std::size_t b, std::size_t m) {
+      for (std::size_t i = b; i < b + m; i++) {
+        inside[i] = a_inside(points[i]) ? 1 : 0;
+      }
+    });
+
+    SignTally t;
+    t.name = a_name;
+
+    for (std::size_t i = 0; i < points.size(); i++) {
+      if (distance[i] == 0.0) {
+        continue;
+      }
+
+      t.compared++;
+
+      if ((inside[i] != 0) != (distance[i] < 0.0)) {
+        const double rel = std::abs(distance[i]) / diagonal;
+        t.differ++;
+        int b = 0;
+
+        while (b < SignTally::Bands - 1 && rel >= SignTally::BandEdges[b]) {
+          b++;
+        }
+
+        t.band[b]++;
+        t.farthest = std::max(t.farthest, rel);
+
+        if (t.examples.size() < 3) {
+          char buf[160];
+          std::snprintf(buf,
+                        sizeof(buf),
+                        "(%.9g, %.9g, %.9g), CGAL's signed distance %.3g",
+                        points[i].x,
+                        points[i].y,
+                        points[i].z,
+                        distance[i]);
+          t.examples.push_back(buf);
+        }
+      }
+    }
+
+    return t;
+  }
+};
+#endif
+
 template <class T>
 std::vector<EBGeometry::Triangle<T>>
 trianglesIn(const std::string& a_file)
@@ -486,7 +658,13 @@ main(int argc, char** argv)
     });
   }
 
+#if defined(BENCHMARKS_WITH_CGAL)
+  std::printf("Closest point on a mesh: EBGeometry TriMeshSDF vs fcpw (float), TriangleMeshDistance and CGAL %s "
+              "(double)\n",
+              CGALSide::version().c_str());
+#else
   std::printf("Closest point on a mesh: EBGeometry TriMeshSDF vs fcpw (float) and TriangleMeshDistance (double)\n");
+#endif
   std::printf("  %s, %zu triangles; %zu queries per set (box, shell)\n", file.c_str(), mesh.size(), n);
   std::printf("  timing: one warm-up, then %d repetitions (median); 1 thread%s and %d threads\n",
               opt.reps,
@@ -494,6 +672,69 @@ main(int argc, char** argv)
               opt.threads);
 
   std::vector<Bench::Result> results;
+
+#if defined(BENCHMARKS_WITH_CGAL)
+  // CGAL's input: the same triangles, nine doubles each (untimed, like the others' triangle lists).
+  std::vector<double> xyz;
+  xyz.reserve(3 * mesh.v.size());
+
+  for (const auto& p : mesh.v) {
+    xyz.insert(xyz.end(), {p.x, p.y, p.z});
+  }
+
+  // The referees of the signs: CGAL's signed distance of every point (all threads, untimed). The float libraries are
+  // compared with CGAL on the mesh and the points rounded to float, which is what they are given, so that a
+  // difference is the library's, not the rounding's.
+  std::vector<D3> signPoints;
+
+  for (const auto& q : sets) {
+    signPoints.insert(signPoints.end(), q.points.begin(), q.points.end());
+  }
+
+  const std::vector<D3> nearPoints = nearSurfacePoints(mesh, n);
+  signPoints.insert(signPoints.end(), nearPoints.begin(), nearPoints.end());
+
+  auto makeReferee = [&](const bool a_float) {
+    auto rounded = [&](const double x) { return a_float ? double(float(x)) : x; };
+
+    SignReferee r;
+    r.diagonal = mesh.diagonal();
+
+    std::vector<double> triangles;
+    std::vector<double> flat;
+    triangles.reserve(xyz.size());
+    flat.reserve(3 * signPoints.size());
+
+    for (const double x : xyz) {
+      triangles.push_back(rounded(x));
+    }
+
+    for (const auto& p : signPoints) {
+      r.points.push_back({rounded(p.x), rounded(p.y), rounded(p.z)});
+      flat.insert(flat.end(), {rounded(p.x), rounded(p.y), rounded(p.z)});
+    }
+
+    r.distance = CGALSide::signedDistances(triangles, flat, opt.threads);
+
+    for (const double d : r.distance) {
+      r.onSurface += d == 0.0 ? 1 : 0;
+    }
+
+    return r;
+  };
+
+  const SignReferee refereeD = makeReferee(false);
+  const SignReferee refereeF = makeReferee(true);
+
+  std::vector<SignTally> signs;
+  const bool             referee_ok = !refereeD.distance.empty() && !refereeF.distance.empty();
+
+  auto addSigns = [&](const std::string& a_name, const bool a_float, auto&& a_inside) {
+    if (referee_ok) {
+      signs.push_back((a_float ? refereeF : refereeD).tally(a_name, a_inside, opt.threads));
+    }
+  };
+#endif
 
   constexpr std::size_t WF = EBGeometry::TriangleSoA::HostWidth<float>();
   constexpr std::size_t WD = EBGeometry::TriangleSoA::HostWidth<double>();
@@ -503,6 +744,11 @@ main(int argc, char** argv)
   {
     EBGeometryMesh<float, 4> lib{mesh, trisF, {}, {}};
     run<float>(lib, mesh, sets, "EBGeometry", "TriMeshSDF", params4, true, opt, results);
+#if defined(BENCHMARKS_WITH_CGAL)
+    addSigns("EBGeometry TriMeshSDF, float", true, [&](const D3& p) {
+      return lib.sdf->signedDistance(EBGeometry::Vec3T<float>(float(p.x), float(p.y), float(p.z))) < 0.0f;
+    });
+#endif
   }
 
   if constexpr (WF != 4) {
@@ -529,11 +775,22 @@ main(int argc, char** argv)
                false,
                opt,
                results);
+#if defined(BENCHMARKS_WITH_CGAL)
+    // fcpw's inside test, contains(): the parity of two axis-aligned rays' crossings.
+    addSigns("fcpw contains(), float", true, [&](const D3& p) {
+      return lib.scene->contains(fcpw::Vector<3>(float(p.x), float(p.y), float(p.z)));
+    });
+#endif
   }
 
   {
     EBGeometryMesh<double, 4> lib{mesh, trisD, {}, {}};
     run<double>(lib, mesh, sets, "EBGeometry", "TriMeshSDF", params4, true, opt, results);
+#if defined(BENCHMARKS_WITH_CGAL)
+    addSigns("EBGeometry TriMeshSDF, double", false, [&](const D3& p) {
+      return lib.sdf->signedDistance(EBGeometry::Vec3T<double>(p.x, p.y, p.z)) < 0.0;
+    });
+#endif
   }
 
   if constexpr (WD != 4) {
@@ -552,9 +809,96 @@ main(int argc, char** argv)
   {
     Tmd lib{mesh, {}};
     run<double>(lib, mesh, sets, "TriangleMeshDistance", "BVH", {}, false, opt, results);
+#if defined(BENCHMARKS_WITH_CGAL)
+    // TriangleMeshDistance's sign: the angle-weighted pseudonormal of the closest feature, which needs the vertices
+    // shared between triangles (the timed structure above is built from the unwelded list, which its unsigned
+    // distance does not mind): a structure of its own, from the welded mesh (untimed).
+    if (referee_ok) {
+      const tmd::TriangleMeshDistance welded = weldedTmd(mesh);
+      addSigns("TriangleMeshDistance signed_distance(), double", false, [&](const D3& p) {
+        return welded.signed_distance(std::array<double, 3>{p.x, p.y, p.z}).distance < 0.0;
+      });
+    }
+#endif
   }
 
+#if defined(BENCHMARKS_WITH_CGAL)
+  {
+    const Params epick = {{"kernel", "Epick"},
+                          {"primitive", "AABB_triangle_primitive_3"},
+                          {"distance_hints", "accelerate_distance_queries"}};
+    const Params sc    = {{"kernel", "Simple_cartesian<double>"},
+                          {"primitive", "AABB_triangle_primitive_3"},
+                          {"distance_hints", "accelerate_distance_queries"}};
+    const Params side  = {{"kernel", "Epick"},
+                          {"primitive", "AABB_face_graph_triangle_primitive (Surface_mesh)"},
+                          {"distance_hints", "accelerate_distance_queries"},
+                          {"sign", "Side_of_triangle_mesh"}};
+
+    Cgal a{CGALSide::makeDistance(xyz, CGALSide::Kernel::Epick)};
+    run<double>(a, mesh, sets, "CGAL", "AABB_tree", epick, false, opt, results);
+
+    Cgal b{CGALSide::makeDistance(xyz, CGALSide::Kernel::SimpleCartesian)};
+    run<double>(b, mesh, sets, "CGAL", "AABB_tree, Simple_cartesian", sc, false, opt, results);
+
+    Cgal c{CGALSide::makeSignedDistance(xyz)};
+    run<double>(c, mesh, sets, "CGAL", "AABB_tree + Side_of_triangle_mesh", side, false, opt, results);
+
+    if (a.mesh->degenerate() > 0) {
+      std::printf("\nCGAL: %zu exactly degenerate triangles left out (no area: the distance does not change)\n",
+                  a.mesh->degenerate());
+    }
+  }
+#endif
+
   Bench::report(results, opt.threads);
+
+#if defined(BENCHMARKS_WITH_CGAL)
+  std::printf("\nSigns against CGAL %s's Side_of_triangle_mesh (exact predicates), on %zu points: every query of both "
+              "sets, and %zu within 1e-10 to 1e-3 of the box's diagonal from a triangle's interior, edge or vertex:\n",
+              CGALSide::version().c_str(),
+              signPoints.size(),
+              nearPoints.size());
+
+  if (!referee_ok) {
+    std::printf("  not compared: the welded mesh is not closed, which Side_of_triangle_mesh requires\n");
+  }
+  else {
+    std::printf("  %zu on the surface by CGAL (%zu with the mesh and the points rounded to float, the float libraries' "
+                "referee), not compared.\n  Differences by distance from the surface (of the box's diagonal):\n",
+                refereeD.onSurface,
+                refereeF.onSurface);
+    std::printf("  %-48s %9s %7s %7s %7s %7s %7s %7s %7s %9s\n",
+                "",
+                "compared",
+                "differ",
+                "<1e-9",
+                "<1e-8",
+                "<1e-7",
+                "<1e-6",
+                "<1e-3",
+                ">=1e-3",
+                "farthest");
+
+    for (const auto& t : signs) {
+      std::printf("  %-48s %9zu %7zu %7zu %7zu %7zu %7zu %7zu %7zu %9.2g\n",
+                  t.name.c_str(),
+                  t.compared,
+                  t.differ,
+                  t.band[0],
+                  t.band[1],
+                  t.band[2],
+                  t.band[3],
+                  t.band[4],
+                  t.band[5],
+                  t.farthest);
+
+      for (const auto& e : t.examples) {
+        std::printf("      e.g. %s\n", e.c_str());
+      }
+    }
+  }
+#endif
 
   if (!opt.json.empty() && !Bench::write(opt.json, Benchmark, results)) {
     std::fprintf(stderr, "could not write %s\n", opt.json.c_str());
