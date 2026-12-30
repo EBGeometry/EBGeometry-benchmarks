@@ -179,6 +179,16 @@ html.dark {
 .bench-details dd {
     margin: 0;
 }
+.bench-machine-details {
+    margin: 0.5em 0 1em;
+}
+.bench-machine-details summary {
+    cursor: pointer;
+    color: var(--sy-c-light);
+}
+.bench-contents {
+    margin: 0 0 0.5em;
+}
 
 /* The capability table: compact, one line per library */
 table.bench-capabilities {

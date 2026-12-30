@@ -573,25 +573,91 @@
       return;
     }
 
-    let current = its[its.length - 1];
-    const details = el("div");
-    const tables = el("div");
+    // The machines, each named by its latest run, for the machine selector.
+    const latest = new Map();
+    data.runs.forEach((r) => latest.set(r.machine, r));
 
-    const picker = el(
-      "select",
-      {
-        onchange: (e) => {
-          current = its[Number(e.target.value)];
-          draw();
-        },
-      },
-      its.map((r, i) => el("option", { value: i, text: `${r.date.slice(0, 10)} · EBGeometry ${r.ebgeometry} · suite ${r.suite}` }))
-    );
-    picker.value = String(its.length - 1);
-    node.append(el("div", { class: "bench-filters" }, el("label", null, el("span", { text: "Run" }), picker)), details, tables);
+    // The state, from the page's address (so that a view can be linked, and survives a change of machine) or the
+    // defaults: the latest run and its first comparison.
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const runKey = (r) => r.file.split("/").pop();
+    const state = { input: hash.get("input") || "all", query: hash.get("query") || "all", precision: hash.get("precision") || "all" };
+    let current = its.find((r) => runKey(r) === hash.get("run")) || its[its.length - 1];
+    state.comparison = hash.get("comparison");
+
+    const bar = el("div", { class: "bench-filters" });
+    const contents = el("p", { class: "bench-contents" });
+    const details = el("details", { class: "bench-machine-details" });
+    const tables = el("div");
+    const share = el("a", { class: "bench-share", href: "#", text: "link to this view" });
+
+    node.append(bar, contents, details, tables);
+
+    const select = (label, options, value, onchange) => {
+      const s = el(
+        "select",
+        { onchange: (e) => onchange(e.target.value) },
+        options.map(([v, t]) => el("option", { value: v, text: t }))
+      );
+      s.value = value;
+      return el("label", null, el("span", { text: label }), s);
+    };
+
+    const groupKey = (x) => {
+      const size = `${x.input} (${x.size.toLocaleString("en-US")} ${sizeUnitOf(x)})`;
+      return [x.benchmark, size, `${x.query}, ${x.queries.toLocaleString("en-US")} ${x.unit}`, x.precision].join(" · ");
+    };
+    const title = (task) => (TASKS[task] ? TASKS[task].title + (isGpu(task) ? " (GPU)" : "") : task);
+    const values = (xs, f) => [...new Set(xs.map(f))].sort();
 
     function draw() {
       const r = current;
+      const results = withRatios(data, data.results.filter((x) => x.run === r.index), "all");
+      const comparisons = Object.keys(TASKS).filter((t) => results.some((x) => x.benchmark === t));
+
+      if (!comparisons.includes(state.comparison)) state.comparison = comparisons[0];
+
+      const inTask = results.filter((x) => x.benchmark === state.comparison);
+      const keep = (k, xs) => (state[k] === "all" || xs.includes(state[k]) ? state[k] : "all");
+      const inputs = values(inTask, (x) => x.input);
+      const queries = values(inTask, (x) => x.query);
+      const precisions = values(inTask, (x) => x.precision);
+      state.input = keep("input", inputs);
+      state.query = keep("query", queries);
+      state.precision = keep("precision", precisions);
+
+      const params = new URLSearchParams();
+      params.set("run", runKey(r));
+      for (const k of ["comparison", "input", "query", "precision"]) params.set(k, state[k]);
+      share.href = "#" + params.toString();
+      history.replaceState(null, "", "#" + params.toString());
+
+      const all = (xs) => [["all", "all"]].concat(xs.map((v) => [v, v]));
+      bar.replaceChildren(
+        select("Machine", [...latest.entries()].map(([m, run]) => [m, machineName(run)]), id, (m) => {
+          if (m !== id) location.href = machineLink(m) + "#" + new URLSearchParams(
+            { comparison: state.comparison, input: state.input, query: state.query, precision: state.precision }).toString();
+        }),
+        select("Run", its.map((x, i) => [String(i), `${x.date.slice(0, 10)} · EBGeometry ${x.ebgeometry} · suite ${x.suite}`]),
+          String(its.indexOf(r)), (v) => { current = its[Number(v)]; draw(); }),
+        select("Comparison", comparisons.map((t) => [t, title(t)]), state.comparison, (v) => { state.comparison = v; draw(); }),
+        select("Input", all(inputs), state.input, (v) => { state.input = v; draw(); }),
+        select("Query", all(queries), state.query, (v) => { state.query = v; draw(); }),
+        select("Precision", all(precisions), state.precision, (v) => { state.precision = v; draw(); }),
+        share
+      );
+
+      // Every comparison of the run, one click away.
+      contents.replaceChildren(
+        el("span", { class: "bench-small", text: "In this run: " }),
+        ...comparisons.flatMap((t, i) => [
+          i ? el("span", { class: "bench-small", text: " · " }) : null,
+          t === state.comparison
+            ? el("strong", { class: "bench-small", text: title(t) })
+            : el("a", { href: "#", class: "bench-small", text: title(t), onclick: (e) => { e.preventDefault(); state.comparison = t; draw(); } }),
+        ].filter(Boolean))
+      );
+
       const cond = (r.conditions && r.conditions.before) || {};
       const items = [
         ["CPU", `${r.cpu.model} (${r.cpu.vendor}, ${r.cpu.arch})`],
@@ -607,14 +673,21 @@
         ["Contributor", r.github || "–"],
         ["File", r.file],
       ];
-      details.replaceChildren(el("dl", { class: "bench-details" }, items.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
+      details.replaceChildren(
+        el("summary", { text: `Machine details: ${r.cpu.model}${r.gpus.length ? ", " + r.gpus[0].name : ""}, ${r.date.slice(0, 10)}` }),
+        el("dl", { class: "bench-details" }, items.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))
+      );
 
-      const results = withRatios(data, data.results.filter((x) => x.run === r.index), "all");
+      const shown = inTask.filter(
+        (x) =>
+          (state.input === "all" || x.input === state.input) &&
+          (state.query === "all" || x.query === state.query) &&
+          (state.precision === "all" || x.precision === state.precision)
+      );
       const groups = new Map();
 
-      for (const x of results) {
-        const size = `${x.input} (${x.size.toLocaleString("en-US")} ${sizeUnitOf(x)})`;
-        const k = [x.benchmark, size, `${x.query}, ${x.queries.toLocaleString("en-US")} ${x.unit}`, x.precision].join(" · ");
+      for (const x of shown) {
+        const k = groupKey(x);
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(x);
       }
@@ -636,26 +709,30 @@
             null,
             el("h3", { text: k }),
             el(
-              "table",
-              { class: "bench-table" },
+              "div",
+              { class: "bench-tablewrap" },
               el(
-                "thead",
-                null,
-                el("tr", null, ["Library · configuration", "Build (ms)", onGpu ? "" : `1 thread (${xs[0].unit}/s)`, onGpu ? `GPU (${xs[0].unit}/s)` : `${r.threads} threads (${xs[0].unit}/s)`, "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
-              ),
-              el(
-                "tbody",
-                null,
-                xs.map((x) =>
-                  el(
-                    "tr",
-                    { class: x.baseline ? "bench-baseline" : null },
-                    el("td", { text: configName(x) + (x.baseline ? " (baseline)" : "") }),
-                    el("td", { class: x.baseline || !b || !x.build_ms ? null : tone(b.build_ms / x.build_ms), text: x.build_ms !== null ? x.build_ms.toFixed(1) : "–" }),
-                    el("td", { class: x.baseline || !b || !x.rate1 ? null : tone(x.rate1 / b.rate1), text: rate(x.rate1) }),
-                    el("td", { class: x.baseline || !b || !x.rateN ? null : tone(x.rateN / b.rateN), text: rate(x.rateN) }),
-                    el("td", { class: x.baseline ? null : tone(x.ratio), text: x.baseline ? "1.00×" : ratio(x.ratio) }),
-                    el("td", { class: x.status === "fail" ? "bench-fail" : null, text: x.status })
+                "table",
+                { class: "bench-table" },
+                el(
+                  "thead",
+                  null,
+                  el("tr", null, ["Library · configuration", "Build (ms)", onGpu ? "" : `1 thread (${xs[0].unit}/s)`, onGpu ? `GPU (${xs[0].unit}/s)` : `${r.threads} threads (${xs[0].unit}/s)`, "vs EBGeometry", "Answers"].map((h) => el("th", { text: h })))
+                ),
+                el(
+                  "tbody",
+                  null,
+                  xs.map((x) =>
+                    el(
+                      "tr",
+                      { class: x.baseline ? "bench-baseline" : null },
+                      el("td", { text: configName(x) + (x.baseline ? " (baseline)" : "") }),
+                      el("td", { class: x.baseline || !b || !x.build_ms ? null : tone(b.build_ms / x.build_ms), text: x.build_ms !== null ? x.build_ms.toFixed(1) : "–" }),
+                      el("td", { class: x.baseline || !b || !x.rate1 ? null : tone(x.rate1 / b.rate1), text: rate(x.rate1) }),
+                      el("td", { class: x.baseline || !b || !x.rateN ? null : tone(x.rateN / b.rateN), text: rate(x.rateN) }),
+                      el("td", { class: x.baseline ? null : tone(x.ratio), text: x.baseline ? "1.00×" : ratio(x.ratio) }),
+                      el("td", { class: x.status === "fail" ? "bench-fail" : null, text: x.status })
+                    )
                   )
                 )
               )
