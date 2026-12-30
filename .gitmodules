@@ -31,3 +31,6 @@
 [submodule "Submodules/ArborX"]
 	path = Submodules/ArborX
 	url = https://github.com/arborx/ArborX.git
+[submodule "Submodules/cgal"]
+	path = Submodules/cgal
+	url = https://github.com/CGAL/cgal.git
