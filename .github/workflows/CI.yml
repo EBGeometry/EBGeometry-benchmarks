@@ -76,6 +76,29 @@ jobs:
       - name: Run it (quick mode) and check the answers
         run: python3 bench.py run --quick --only ArborX
 
+  # CGAL in the CPU benchmarks: Submodules/cgal and a pinned Boost release's headers (downloaded by the configure, its
+  # checksum checked), then a quick run of the three benchmarks CGAL joins, whose answers must agree.
+  CGAL:
+    name: Build and run the CPU benchmarks with CGAL (quick)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch submodules
+        run: |
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cgal Submodules/common-3d-test-models Submodules/nanoflann Submodules/picoflann Submodules/kd3 Submodules/fcpw Submodules/TriangleMeshDistance Submodules/tinybvh
+          git -C Submodules/fcpw submodule update --init --depth 1 deps/eigen
+
+      - name: Configure (with CGAL)
+        run: cmake -S . -B build -DBENCHMARKS_CGAL=ON
+
+      - name: Build
+        run: cmake --build build --target NearestNeighbor MeshSDF RayTracing --parallel $(nproc)
+
+      - name: Run them (quick mode) and check the answers
+        run: python3 bench.py run --quick --only NearestNeighbor,MeshSDF,RayTracing
+
   Results:
     name: Check the results files
     runs-on: ubuntu-24.04
@@ -118,7 +141,7 @@ jobs:
     # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
     # succeeded.
     if: always()
-    needs: [Lint, Benchmark, ArborX, Results, Site]
+    needs: [Lint, Benchmark, ArborX, CGAL, Results, Site]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every dependency to have succeeded

@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The plain types shared by the three translation units of this benchmark: the triangle list both
-// libraries build from, a ray, a hit, and the interface each library's structure is driven through.
-// Nothing here includes EBGeometry or tinybvh, so the two libraries are compiled in separate
-// translation units (EBGeometryRays.cpp, TinyBVHRays.cpp) and never see each other's headers.
+// The plain types shared by the translation units of this benchmark: the triangle list every
+// library builds from, a ray, a hit, and the interface each library's structure is driven through.
+// Nothing here includes EBGeometry, tinybvh or CGAL, so each library is compiled in a translation
+// unit of its own (EBGeometryRays.cpp, TinyBVHRays.cpp, and with -DBENCHMARKS_CGAL=ON CGALRays.cpp)
+// and never sees another's headers.
 
 #ifndef RAYTRACING_COMMON_HPP
 #define RAYTRACING_COMMON_HPP
@@ -104,5 +105,14 @@ makeTinyBVH(const Scene& a_scene, const std::string& a_layout);
 
 std::string
 tinyBVHVersion();
+
+#if defined(BENCHMARKS_WITH_CGAL)
+// CGALRays.cpp (with -DBENCHMARKS_CGAL=ON): a_kernel is "Epick" or "Simple_cartesian".
+std::unique_ptr<Accel>
+makeCGAL(const Scene& a_scene, const std::string& a_kernel);
+
+std::string
+cgalVersion();
+#endif
 
 #endif
