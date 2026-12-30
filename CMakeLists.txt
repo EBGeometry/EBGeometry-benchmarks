@@ -116,6 +116,94 @@ if(BENCHMARKS_CUDA)
   endif()
 endif()
 
+# The ArborX benchmark (ArborX/), off by default: ArborX and EBGeometry on Kokkos, on the CPU (Serial, OpenMP) and,
+# with BENCHMARKS_CUDA, on the GPU (CUDA). Kokkos needs a compiler setup of its own (nvcc_wrapper for CUDA) and C++20,
+# so Kokkos and ArborX are built from Submodules/ into build/arborx/, and the benchmark is a project of its own built
+# against them (ArborX/CMakeLists.txt): the other benchmarks are compiled exactly as without it.
+option(BENCHMARKS_ARBORX "Build the ArborX benchmark (builds Kokkos and ArborX from Submodules/)" OFF)
+set(BENCHMARK_KOKKOS_JSON null)
+if(BENCHMARKS_ARBORX)
+  if(EXISTS ${SUBMODULES}/kokkos/CMakeLists.txt AND EXISTS ${SUBMODULES}/ArborX/CMakeLists.txt AND EXISTS ${MODELS_DIR})
+    include(ExternalProject)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    set(ARBORX_DIR ${CMAKE_BINARY_DIR}/arborx)
+    set(KOKKOS_ARCH_ARGS)
+    if(BENCHMARKS_NATIVE AND NOT MSVC)
+      set(KOKKOS_ARCH_ARGS -DKokkos_ARCH_NATIVE=ON)
+    endif()
+    set(BACKENDS "Serial, OpenMP")
+
+    # Kokkos (Serial, OpenMP) and ArborX for the CPU, then the program ArborX.
+    ExternalProject_Add(kokkos-host
+      SOURCE_DIR ${SUBMODULES}/kokkos BINARY_DIR ${ARBORX_DIR}/kokkos-host INSTALL_DIR ${ARBORX_DIR}/host
+      CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} -DCMAKE_CXX_STANDARD=20
+                 -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR> -DKokkos_ENABLE_SERIAL=ON -DKokkos_ENABLE_OPENMP=ON
+                 ${KOKKOS_ARCH_ARGS})
+    ExternalProject_Add(arborx-host
+      SOURCE_DIR ${SUBMODULES}/ArborX BINARY_DIR ${ARBORX_DIR}/arborx-host INSTALL_DIR ${ARBORX_DIR}/host
+      DEPENDS kokkos-host
+      CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} -DKokkos_ROOT=<INSTALL_DIR>
+                 -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR> -DARBORX_ENABLE_MPI=OFF)
+    ExternalProject_Add(ArborX
+      SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ArborX BINARY_DIR ${ARBORX_DIR}/bench-host
+      DEPENDS arborx-host BUILD_ALWAYS ON INSTALL_COMMAND ""
+      CMAKE_ARGS -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                 -DArborX_ROOT=${ARBORX_DIR}/host -DKokkos_ROOT=${ARBORX_DIR}/host
+                 -DBENCHMARKS_NATIVE=${BENCHMARKS_NATIVE} -DEBGEOMETRY_DIR=${SUBMODULES}/EBGeometry
+                 -DMODELS_DIR=${MODELS_DIR} -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${CMAKE_BINARY_DIR}/bin)
+
+    # With BENCHMARKS_CUDA: Kokkos (CUDA) and ArborX through Kokkos's nvcc_wrapper, over the same C++ compiler and the
+    # CUDA compiler found above, for the architecture the GPU benchmark compiles for; then the program ArborXGPU.
+    if(BENCHMARKS_CUDA)
+      set(arch "${CMAKE_CUDA_ARCHITECTURES}")
+      if(arch STREQUAL "native" AND DEFINED CMAKE_CUDA_ARCHITECTURES_NATIVE)
+        set(arch "${CMAKE_CUDA_ARCHITECTURES_NATIVE}")
+      endif()
+      list(GET arch 0 arch)
+      string(REGEX MATCH "[0-9]+" arch "${arch}")
+      set(KOKKOS_GPU_ARCHS 70 VOLTA70 72 VOLTA72 75 TURING75 80 AMPERE80 86 AMPERE86 87 AMPERE87 89 ADA89 90 HOPPER90
+                           100 BLACKWELL100 120 BLACKWELL120)
+      list(FIND KOKKOS_GPU_ARCHS "${arch}" i)
+      if(i LESS 0)
+        message(FATAL_ERROR "BENCHMARKS_ARBORX: no Kokkos architecture for CUDA architecture '${arch}'")
+      endif()
+      math(EXPR i "${i} + 1")
+      list(GET KOKKOS_GPU_ARCHS ${i} KOKKOS_GPU_ARCH)
+      # Kokkos's nvcc_wrapper, told which nvcc and which C++ compiler to use: a script that sets them, so that the
+      # builds below need no environment of their own (and keep make's job server).
+      get_filename_component(CUDA_BIN ${CMAKE_CUDA_COMPILER} DIRECTORY)
+      get_filename_component(CUDA_ROOT ${CUDA_BIN} DIRECTORY)
+      set(NVCC_WRAPPER ${ARBORX_DIR}/nvcc_wrapper)
+      file(WRITE ${NVCC_WRAPPER} "#!/bin/sh\nexport CUDA_ROOT='${CUDA_ROOT}'\n"
+                                 "export NVCC_WRAPPER_DEFAULT_COMPILER='${CMAKE_CXX_COMPILER}'\n"
+                                 "exec '${SUBMODULES}/kokkos/bin/nvcc_wrapper' \"$@\"\n")
+      file(CHMOD ${NVCC_WRAPPER} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ
+                                             WORLD_EXECUTE)
+      ExternalProject_Add(kokkos-cuda
+        SOURCE_DIR ${SUBMODULES}/kokkos BINARY_DIR ${ARBORX_DIR}/kokkos-cuda INSTALL_DIR ${ARBORX_DIR}/cuda
+        CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${NVCC_WRAPPER} -DCMAKE_CXX_STANDARD=20
+                   -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR> -DKokkos_ENABLE_CUDA=ON -DKokkos_ARCH_${KOKKOS_GPU_ARCH}=ON
+                   -DKokkos_ENABLE_SERIAL=ON -DCUDAToolkit_ROOT=${CUDA_ROOT})
+      ExternalProject_Add(arborx-cuda
+        SOURCE_DIR ${SUBMODULES}/ArborX BINARY_DIR ${ARBORX_DIR}/arborx-cuda INSTALL_DIR ${ARBORX_DIR}/cuda
+        DEPENDS kokkos-cuda
+        CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${NVCC_WRAPPER} -DKokkos_ROOT=<INSTALL_DIR>
+                   -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR> -DARBORX_ENABLE_MPI=OFF)
+      ExternalProject_Add(ArborXGPU
+        SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ArborX BINARY_DIR ${ARBORX_DIR}/bench-cuda
+        DEPENDS arborx-cuda BUILD_ALWAYS ON INSTALL_COMMAND ""
+        CMAKE_ARGS -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DCMAKE_CXX_COMPILER=${NVCC_WRAPPER}
+                   -DArborX_ROOT=${ARBORX_DIR}/cuda -DKokkos_ROOT=${ARBORX_DIR}/cuda -DBENCHMARKS_ARBORX_GPU=ON
+                   -DBENCHMARKS_ARBORX_CUDA_ARCH=sm_${arch} -DEBGEOMETRY_DIR=${SUBMODULES}/EBGeometry
+                   -DMODELS_DIR=${MODELS_DIR} -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${CMAKE_BINARY_DIR}/bin)
+      set(BACKENDS "Serial, OpenMP; CUDA (${KOKKOS_GPU_ARCH}), Serial")
+    endif()
+    set(BENCHMARK_KOKKOS_JSON "{\"backends\": \"${BACKENDS}\", \"cxx_standard\": 20}")
+  else()
+    message(STATUS "Skipping ArborX: Submodules/kokkos, Submodules/ArborX or the test models are missing")
+  endif()
+endif()
+
 # What the results record about this build (bench.py reads it).
 string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE_UPPER)
 set(BENCHMARK_FLAGS "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER}}")
@@ -143,6 +231,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/build-info.json
   \"native\": ${BENCHMARK_NATIVE_JSON},
   \"cmake\": \"${CMAKE_VERSION}\",
   \"fcpw_simd_width\": ${FCPW_SIMD_WIDTH},
-  \"cuda\": ${BENCHMARK_CUDA_JSON}
+  \"cuda\": ${BENCHMARK_CUDA_JSON},
+  \"kokkos\": ${BENCHMARK_KOKKOS_JSON}
 }
 ")

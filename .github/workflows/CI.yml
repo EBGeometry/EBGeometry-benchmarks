@@ -26,10 +26,11 @@ jobs:
   Benchmark:
     uses: ./.github/workflows/build-and-run.yml
 
-  # The GPU benchmark compiles (the runner has no GPU, so nothing runs). Advisory, as EBGeometry's own CUDA lane is:
-  # the toolkit install is a large third-party download that fails now and then, so CI-passed does not wait for it.
+  # The GPU benchmarks compile (GPU, and the ArborX benchmark's ArborXGPU; the runner has no GPU, so nothing runs).
+  # Advisory, as EBGeometry's own CUDA lane is: the toolkit install is a large third-party download that fails now and
+  # then, so CI-passed does not wait for it.
   GPU-compile:
-    name: Compile the GPU benchmark (CUDA, no GPU)
+    name: Compile the GPU benchmarks (CUDA, no GPU)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: true
@@ -38,7 +39,7 @@ jobs:
 
       - name: Fetch submodules
         run: |
-          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cuBQL Submodules/common-3d-test-models
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cuBQL Submodules/common-3d-test-models Submodules/kokkos Submodules/ArborX
 
       - name: Install CUDA toolkit
         uses: Jimver/cuda-toolkit@v0.2.19
@@ -47,11 +48,33 @@ jobs:
           method: 'network'
           sub-packages: '["nvcc", "cudart"]'
 
-      - name: Configure (the GPU benchmark only needs EBGeometry, cuBQL and the models)
-        run: cmake -S . -B build -DBENCHMARKS_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86
+      - name: Configure (the GPU benchmarks need EBGeometry, cuBQL, Kokkos, ArborX and the models)
+        run: cmake -S . -B build -DBENCHMARKS_CUDA=ON -DBENCHMARKS_ARBORX=ON -DCMAKE_CUDA_ARCHITECTURES=86
 
-      - name: Build the GPU benchmark
-        run: cmake --build build --target GPU --parallel 2
+      - name: Build the GPU benchmarks
+        run: cmake --build build --target GPU ArborXGPU --parallel 2
+
+  # The ArborX benchmark on the CPU: Kokkos (Serial, OpenMP) and ArborX built from their submodules, then a quick run
+  # whose answers must agree.
+  ArborX:
+    name: Build and run the ArborX benchmark (CPU, quick)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch submodules
+        run: |
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/kokkos Submodules/ArborX Submodules/common-3d-test-models
+
+      - name: Configure (the ArborX benchmark only)
+        run: cmake -S . -B build -DBENCHMARKS_ARBORX=ON
+
+      - name: Build
+        run: cmake --build build --target ArborX --parallel $(nproc)
+
+      - name: Run it (quick mode) and check the answers
+        run: python3 bench.py run --quick --only ArborX
 
   Results:
     name: Check the results files
@@ -95,7 +118,7 @@ jobs:
     # skip this job, and a skipped required check does not block a merge), and then fails unless every dependency
     # succeeded.
     if: always()
-    needs: [Lint, Benchmark, Results, Site]
+    needs: [Lint, Benchmark, ArborX, Results, Site]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every dependency to have succeeded

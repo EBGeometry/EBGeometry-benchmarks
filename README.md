@@ -32,6 +32,10 @@ part that transfers across machines even when the timings do not.
 * [`GPU/`](GPU/README.md) — the same tasks on an NVIDIA GPU, with BVH builds: EBGeometry vs
   [cuBQL](https://github.com/NVIDIA/cuBQL), every builder of each, the queries timed on every tree. Built only on
   request (`-DBENCHMARKS_CUDA=ON`).
+* [`ArborX/`](ArborX/README.md) — nearest neighbors, radius search and closest-hit rays on
+  [Kokkos](https://github.com/kokkos/kokkos): EBGeometry vs [ArborX](https://github.com/arborx/ArborX), on the CPU
+  (Kokkos Serial and OpenMP) and on an NVIDIA GPU (Kokkos CUDA), in float and double. Built only on request
+  (`-DBENCHMARKS_ARBORX=ON`).
 
 Cloning
 -------
@@ -70,6 +74,14 @@ cmake --build build --parallel
 
 On a GPU, libraries are compared only when they run on the same runtime (CUDA with CUDA), device, precision and
 compiler; each GPU result names the GPU, its driver and the toolkit, and is never compared with a CPU result.
+
+The ArborX benchmark is built only on request too. It compiles Kokkos and ArborX from their submodules into
+`build/arborx/` first (with `-DBENCHMARKS_CUDA=ON`, also Kokkos's CUDA backend, through its `nvcc_wrapper`):
+
+```bash
+cmake -S . -B build -DBENCHMARKS_ARBORX=ON [-DBENCHMARKS_CUDA=ON]
+cmake --build build --parallel
+```
 
 Running
 -------
@@ -147,7 +159,8 @@ Thank you
 
 Every library compared here is excellent work, shared freely by its authors: nanoflann (Jose Luis Blanco-Claraco,
 from FLANN by Marius Muja and David G. Lowe), picoflann (rmsalinas), kd3 (KaruroChori), fcpw (Rohan Sawhney),
-TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh (Jacco Bikker) and cuBQL (NVIDIA).
+TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh (Jacco Bikker), cuBQL (NVIDIA) and
+ArborX (Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno Turcksin and its other authors), on Kokkos.
 They are here because they are among the best at what they do. Their maintainers are welcome to correct how each is
 configured or described: open an issue or a pull request.
 

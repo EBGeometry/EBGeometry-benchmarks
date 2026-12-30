@@ -17,10 +17,12 @@ parameter that selects code is recorded with the results. The maintainers of eve
 correct how it is configured here.
 
 **The same compiler and flags.** Everything is compiled in one build, with the same compiler and the same
-flags, for the machine it runs on.
+flags, for the machine it runs on. ArborX, which needs Kokkos and C++20, is built in a project of its own within that
+build, by the same compilers (see :doc:`../comparisons/kokkos`).
 
 **Measured on one thread and on every thread.** Each query set runs on one thread, then on every hardware
-thread (the same thread harness for every library). Each figure is the median of several repetitions, after an
+thread (the same thread harness for every library; ArborX runs on Kokkos's Serial and OpenMP backends instead, so its
+results are tasks of their own, each with its own EBGeometry baseline). Each figure is the median of several repetitions, after an
 untimed warm-up.
 
 **Answers checked first.** Every library's answers are compared with a reference: a brute-force computation in

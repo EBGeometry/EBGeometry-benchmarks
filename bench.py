@@ -37,10 +37,15 @@ ACCEPTED_SCHEMAS = (1, 2)
 REPOSITORY = "EBGeometry/EBGeometry-benchmarks"
 
 # The benchmark programs, in the order they run.
-PROGRAMS = ["NearestNeighbor", "MeshSDF", "RayTracing", "GPU"]
+PROGRAMS = ["NearestNeighbor", "MeshSDF", "RayTracing", "GPU", "ArborX", "ArborXGPU"]
 
-# Programs built only on request (GPU: with -DBENCHMARKS_CUDA=ON): not built is not worth a warning.
-OPTIONAL = {"GPU": "the GPU benchmark is built with -DBENCHMARKS_CUDA=ON (see README.md)"}
+# Programs built only on request (GPU: with -DBENCHMARKS_CUDA=ON; ArborX: with -DBENCHMARKS_ARBORX=ON, and ArborXGPU
+# with both): not built is not worth a warning.
+OPTIONAL = {
+    "GPU": "the GPU benchmark is built with -DBENCHMARKS_CUDA=ON (see README.md)",
+    "ArborX": "the ArborX benchmark is built with -DBENCHMARKS_ARBORX=ON (see README.md)",
+    "ArborXGPU": "the ArborX benchmark's GPU program is built with -DBENCHMARKS_ARBORX=ON -DBENCHMARKS_CUDA=ON",
+}
 
 # The submodules whose versions every result names.
 LIBRARIES = {
@@ -52,6 +57,8 @@ LIBRARIES = {
     "TriangleMeshDistance": "Submodules/TriangleMeshDistance",
     "tinybvh": "Submodules/tinybvh",
     "cuBQL": "Submodules/cuBQL",
+    "ArborX": "Submodules/ArborX",
+    "Kokkos": "Submodules/kokkos",
 }
 
 
