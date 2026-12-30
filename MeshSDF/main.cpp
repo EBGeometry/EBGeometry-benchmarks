@@ -731,6 +731,25 @@ main(int argc, char** argv)
   }
 #endif
 
+  // A mesh that encloses no volume (a sheet, such as a flat or zero-thickness model) has no inside or outside to
+  // compare: its volume by the divergence theorem, against its box's, says so. No referee then.
+  double volume = 0.0;
+
+  for (std::size_t t = 0; t < mesh.size(); t++) {
+    const D3& a = mesh.v[3 * t];
+    const D3& b = mesh.v[3 * t + 1];
+    const D3& c = mesh.v[3 * t + 2];
+
+    volume += (a.x * (b.y * c.z - b.z * c.y) - a.y * (b.x * c.z - b.z * c.x) + a.z * (b.x * c.y - b.y * c.x)) / 6.0;
+  }
+
+  const D3   extent = mesh.hi - mesh.lo;
+  const bool sheet  = std::abs(volume) <= 1.0e-6 * extent.x * extent.y * extent.z;
+
+  if (sheet) {
+    refereeKind = RefereeKind::None;
+  }
+
   // The points: every query of both sets, and points very near the surface. The referee's signed distance of every
   // point (all threads, untimed). The float libraries are compared with the referee on the mesh and the points rounded
   // to float, which is what they are given, so that a difference is the library's, not the rounding's.
@@ -1028,7 +1047,10 @@ main(int argc, char** argv)
               nearPoints.size(),
               certificate.c_str());
 
-  if (!referee_ok) {
+  if (sheet) {
+    std::printf("  not compared: the mesh encloses no volume (a sheet), so its inside and outside mean nothing\n");
+  }
+  else if (!referee_ok) {
     std::printf("  not compared: the mesh is not certified closed and free of self-intersections, which "
                 "Side_of_triangle_mesh needs, and libigl, the other referee, is not built\n");
   }

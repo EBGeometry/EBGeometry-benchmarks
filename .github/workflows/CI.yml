@@ -77,9 +77,10 @@ jobs:
         run: python3 bench.py run --quick --only ArborX
 
   # CGAL in the CPU benchmarks: Submodules/cgal and a pinned Boost release's headers (downloaded by the configure, its
-  # checksum checked), then a quick run of the three benchmarks CGAL joins, whose answers must agree.
+  # checksum checked), then a quick run of the three benchmarks CGAL joins, whose answers must agree. libigl is built
+  # with it, so that MeshSDF's sign report, which switches between the two referees, is built as a whole.
   CGAL:
-    name: Build and run the CPU benchmarks with CGAL (quick)
+    name: Build and run the CPU benchmarks with CGAL and libigl (quick)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -87,11 +88,11 @@ jobs:
 
       - name: Fetch submodules
         run: |
-          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cgal Submodules/common-3d-test-models Submodules/nanoflann Submodules/picoflann Submodules/kd3 Submodules/fcpw Submodules/TriangleMeshDistance Submodules/tinybvh
+          git submodule update --init --depth 1 Submodules/EBGeometry Submodules/cgal Submodules/libigl Submodules/eigen Submodules/common-3d-test-models Submodules/nanoflann Submodules/picoflann Submodules/kd3 Submodules/fcpw Submodules/TriangleMeshDistance Submodules/tinybvh
           git -C Submodules/fcpw submodule update --init --depth 1 deps/eigen
 
-      - name: Configure (with CGAL)
-        run: cmake -S . -B build -DBENCHMARKS_CGAL=ON
+      - name: Configure (with CGAL and libigl, so that the sign report's referee switch is built)
+        run: cmake -S . -B build -DBENCHMARKS_CGAL=ON -DBENCHMARKS_LIBIGL=ON
 
       - name: Build
         run: cmake --build build --target NearestNeighbor MeshSDF RayTracing --parallel $(nproc)
