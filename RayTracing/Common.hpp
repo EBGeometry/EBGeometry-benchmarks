@@ -4,9 +4,9 @@
 
 // The plain types shared by the translation units of this benchmark: the triangle list every
 // library builds from, a ray, a hit, and the interface each library's structure is driven through.
-// Nothing here includes EBGeometry, tinybvh or CGAL, so each library is compiled in a translation
-// unit of its own (EBGeometryRays.cpp, TinyBVHRays.cpp, and with -DBENCHMARKS_CGAL=ON CGALRays.cpp)
-// and never sees another's headers.
+// Nothing here includes EBGeometry, tinybvh, CGAL or libigl, so each library is compiled in a
+// translation unit of its own (EBGeometryRays.cpp, TinyBVHRays.cpp, with -DBENCHMARKS_CGAL=ON
+// CGALRays.cpp, and with -DBENCHMARKS_LIBIGL=ON LibiglRays.cpp) and never sees another's headers.
 
 #ifndef RAYTRACING_COMMON_HPP
 #define RAYTRACING_COMMON_HPP
@@ -113,6 +113,15 @@ makeCGAL(const Scene& a_scene, const std::string& a_kernel);
 
 std::string
 cgalVersion();
+#endif
+
+#if defined(BENCHMARKS_WITH_LIBIGL)
+// LibiglRays.cpp (with -DBENCHMARKS_LIBIGL=ON): libigl's igl::AABB, traced with intersect_ray().
+std::unique_ptr<Accel>
+makeLibigl(const Scene& a_scene);
+
+std::string
+libiglVersion();
 #endif
 
 #endif

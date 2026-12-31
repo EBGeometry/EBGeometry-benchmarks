@@ -16,6 +16,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Polygon_mesh_processing/orient_polygon_soup.h>
 #include <CGAL/Polygon_mesh_processing/polygon_soup_to_polygon_mesh.h>
+#include <CGAL/Polygon_mesh_processing/self_intersections.h>
 #include <CGAL/Side_of_triangle_mesh.h>
 #include <CGAL/Simple_cartesian.h>
 #include <CGAL/Surface_mesh.h>
@@ -214,6 +215,13 @@ public:
     return CGAL::is_closed(m_mesh);
   }
 
+  // Whether the built mesh intersects itself (exact predicates).
+  bool
+  selfIntersecting() const
+  {
+    return CGAL::Polygon_mesh_processing::does_self_intersect(m_mesh);
+  }
+
 private:
   const std::vector<double>& m_xyz;
   bool                       m_orient = false;
@@ -263,6 +271,18 @@ signedDistances(const std::vector<double>& a_xyz, const std::vector<double>& a_p
   });
 
   return out;
+}
+
+Certificate
+certify(const std::vector<double>& a_xyz)
+{
+  SignedDistance sdf(a_xyz);
+  sdf.build();
+
+  Certificate c;
+  c.closed           = sdf.closed();
+  c.selfIntersecting = sdf.selfIntersecting();
+  return c;
 }
 
 std::string

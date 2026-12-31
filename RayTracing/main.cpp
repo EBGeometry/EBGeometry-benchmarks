@@ -4,7 +4,8 @@
 
 // Benchmark: EBGeometry's TriMeshSDF vs tinybvh (https://github.com/jbikker/tinybvh) on closest-hit
 // rays against a triangle mesh -- the task both are built for -- and, with -DBENCHMARKS_CGAL=ON, CGAL's
-// AABB_tree (https://www.cgal.org), traced with first_intersection().
+// AABB_tree (https://www.cgal.org), traced with first_intersection(), and with -DBENCHMARKS_LIBIGL=ON, libigl's
+// igl::AABB (https://libigl.github.io), traced with intersect_ray().
 //
 // The scene is read once (untimed) by EBGeometry's reader into one triangle list; each library is
 // handed the same triangles, in the same order, in its own input format (untimed). Then, per
@@ -62,12 +63,15 @@ struct Options
   int         threads = 0;     // 0 = std::thread::hardware_concurrency()
   int         pinCpu  = -1;    // pin single-thread runs to this CPU (-1: no pinning)
   std::string json;            // write the results here
-  bool        quick = false;   // a 640x360 frame and 2,000 brute-force rays: checks, measures nothing
+  bool        quick   = false; // a 640x360 frame and 2,000 brute-force rays: checks, measures nothing
+  std::string configs = "eb4,eb8,BVH,BVH4_CPU,BVH8_CPU"
 #if defined(BENCHMARKS_WITH_CGAL)
-  std::string configs = "eb4,eb8,BVH,BVH4_CPU,BVH8_CPU,cgal,cgal-sc";
-#else
-  std::string configs = "eb4,eb8,BVH,BVH4_CPU,BVH8_CPU";
+                        ",cgal,cgal-sc"
 #endif
+#if defined(BENCHMARKS_WITH_LIBIGL)
+                        ",igl"
+#endif
+    ;
 };
 
 void
@@ -77,7 +81,8 @@ usage()
               "                  [--random N] [--sample S] [--configs eb4,eb8,BVH,BVH4_CPU,BVH8_CPU] [options]\n"
               "  eb4:G, eb8:G in --configs: EBGeometry leaves of at most G groups of W triangles\n"
               "  cgal, cgal-sc in --configs (built with -DBENCHMARKS_CGAL=ON): CGAL's AABB_tree, Epick or\n"
-              "                 Simple_cartesian<double>\n%s",
+              "                 Simple_cartesian<double>\n"
+              "  igl in --configs (built with -DBENCHMARKS_LIBIGL=ON): libigl's AABB\n%s",
               Bench::commonUsage());
 }
 
@@ -814,6 +819,9 @@ main(int argc, char** argv)
 #if defined(BENCHMARKS_WITH_CGAL)
   std::printf("  and CGAL %s's AABB_tree (in double, from the same float triangles and rays)\n", cgalVersion().c_str());
 #endif
+#if defined(BENCHMARKS_WITH_LIBIGL)
+  std::printf("  and libigl %s's AABB (float, its triangle test in double)\n", libiglVersion().c_str());
+#endif
   std::printf("  CPU: %s, %u hardware threads; all-thread runs use %d threads; single-thread runs %s\n",
               cpuModel().c_str(),
               std::thread::hardware_concurrency(),
@@ -906,6 +914,10 @@ main(int argc, char** argv)
 #if defined(BENCHMARKS_WITH_CGAL)
     else if (c == "cgal" || c == "cgal-sc")
       accels.push_back(makeCGAL(scene, c == "cgal" ? "Epick" : "Simple_cartesian"));
+#endif
+#if defined(BENCHMARKS_WITH_LIBIGL)
+    else if (c == "igl")
+      accels.push_back(makeLibigl(scene));
 #endif
     else
       accels.push_back(makeTinyBVH(scene, c));

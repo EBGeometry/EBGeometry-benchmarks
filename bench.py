@@ -60,6 +60,8 @@ LIBRARIES = {
     "ArborX": "Submodules/ArborX",
     "Kokkos": "Submodules/kokkos",
     "CGAL": "Submodules/cgal",
+    "libigl": "Submodules/libigl",
+    "Eigen": "Submodules/eigen",
 }
 
 

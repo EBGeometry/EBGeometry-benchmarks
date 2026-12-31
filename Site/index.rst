@@ -30,12 +30,14 @@ specialists, built for one kind of query on one kind of geometry; EBGeometry cov
 combinations no specialist answers, such as the distance to a mesh with analytic shapes cut from it. The
 table lists what each library's documentation describes (*Mesh sign*: inside or outside; *CSG*: analytic
 shapes and their combinations); a blank means it does not list it. All of them are header-only (CGAL with Boost's
-headers), except fcpw, which needs Eigen (cuBQL can also be built as a library), and ArborX, which is built on Kokkos.
+headers, libigl with Eigen), except fcpw, which needs Eigen (cuBQL can also be built as a library), and ArborX, which is built on Kokkos.
 *Written here*: ArborX has no closest-hit query for triangles; the benchmark
 writes one from its ray traversal. *Exact*: CGAL decides inside or outside with exact predicates. *Mesh Booleans*:
 CGAL computes the union, intersection and difference of closed meshes as a new mesh (its Boolean operations on meshes,
 by corefinement, and with exact constructions on 3D Nef polyhedra), and answers queries on the resulting mesh; it does
-not combine analytic shapes.
+not combine analytic shapes. *Copyleft module*: libigl's mesh Booleans (``igl::copyleft::cgal::mesh_boolean``, and
+its ``CSGTree`` of meshes) are in its copyleft modules, through CGAL, and are not used here; its MPL-2.0 core has no
+Booleans and no combinations of analytic shapes. libigl's points: k nearest neighbors on an octree (``igl::knn``).
 
 .. list-table::
    :header-rows: 1
@@ -119,6 +121,13 @@ not combine analytic shapes.
      - ✓
      - mesh Booleans
      -
+   * - libigl
+     - ✓ (k nearest)
+     - ✓
+     - ✓ (pseudonormal, winding numbers)
+     - ✓
+     - mesh Booleans (copyleft module)
+     -
 
 Thank you
 ---------
@@ -151,6 +160,9 @@ its authors.
   and Camille Wormser; spatial searching by Hans Tangelder and Andreas Fabri; Polygon Mesh Processing by Sébastien
   Loriot, Jane Tournois, Ilker O. Yaz and their co-authors): robust geometry on exact predicates, in a library that
   much of computational geometry is built on.
+* `libigl <https://libigl.github.io>`__, led by Alec Jacobson and Daniele Panozzo, with many co-authors, on `Eigen
+  <https://eigen.tuxfamily.org>`__: simple, readable geometry processing, and the winding numbers that make inside
+  and outside well defined for meshes that are open or intersect themselves.
 
 The maintainers of every library are welcome to correct how it is configured or described here: open an issue or a
 pull request.

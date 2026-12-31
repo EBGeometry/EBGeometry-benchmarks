@@ -26,13 +26,15 @@ part that transfers across machines even when the timings do not.
   `Orthogonal_k_neighbor_search`.
 * [`MeshSDF/`](MeshSDF/README.md) — closest-point on a triangle mesh: EBGeometry's `TriMeshSDF` vs
   [fcpw](https://github.com/rohan-sawhney/fcpw),
-  [TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance), and, in builds with
-  CGAL, CGAL's `AABB_tree`, unsigned and signed (with `Side_of_triangle_mesh`); CGAL's exact inside test also
-  referees every library's sign.
+  [TriangleMeshDistance](https://github.com/InteractiveComputerGraphics/TriangleMeshDistance), in builds with
+  CGAL, CGAL's `AABB_tree`, unsigned and signed (with `Side_of_triangle_mesh`), and, in builds with libigl,
+  [libigl](https://libigl.github.io)'s `igl::AABB`, unsigned and signed by each of `igl::signed_distance`'s sign
+  methods. Every library's sign is also compared with a referee's: CGAL's exact inside test on a mesh CGAL certifies
+  closed and free of self-intersections, libigl's generalized winding number on any other.
 * [`RayTracing/`](RayTracing/README.md) — closest-hit rays on a triangle mesh: EBGeometry's
   `TriMeshSDF` (`firstHit()`) vs [tinybvh](https://github.com/jbikker/tinybvh)'s binary and wide CPU
-  BVHs, and, in builds with CGAL, CGAL's `AABB_tree` (`first_intersection()`), coherent and incoherent rays, on one
-  thread and all threads.
+  BVHs, in builds with CGAL, CGAL's `AABB_tree` (`first_intersection()`), and, in builds with libigl, libigl's
+  `igl::AABB` (`intersect_ray()`), coherent and incoherent rays, on one thread and all threads.
 * [`GPU/`](GPU/README.md) — the same tasks on an NVIDIA GPU, with BVH builds: EBGeometry vs
   [cuBQL](https://github.com/NVIDIA/cuBQL), every builder of each, the queries timed on every tree. Built only on
   request (`-DBENCHMARKS_CUDA=ON`).
@@ -103,6 +105,23 @@ cmake --build build --parallel
 The CGAL packages used (the AABB tree, Polygon Mesh Processing, spatial searching) are under the GPL-3.0-or-later (or
 a commercial license from GeometryFactory). The suite contains no CGAL code and distributes no binaries: CGAL is
 built locally, on the machine that runs the benchmarks.
+
+libigl joins `MeshSDF` and `RayTracing` on request too, header-only, from two submodules: `Submodules/libigl` (a
+release) and `Submodules/eigen` (the Eigen release that libigl's own build fetches; the Eigen that fcpw brings is not
+used for it). Only libigl's core is used, never its `igl::copyleft` or other optional modules. libigl's code is
+compiled in translation units of its own, with the same flags as the others', with Eigen's namespace renamed there
+(so that its Eigen and fcpw's never meet in one program) and `IGL_PARALLEL_FOR_FORCE_SERIAL` (so that it starts no
+threads of its own: the suite's harness runs its queries):
+
+```bash
+git submodule update --init Submodules/libigl Submodules/eigen
+cmake -S . -B build -DBENCHMARKS_LIBIGL=ON
+cmake --build build --parallel
+```
+
+libigl's core is under the MPL-2.0 (a few of the files it includes are under the MIT license, and one is in the
+public domain), and so is Eigen (one of its headers used here is under the Apache-2.0); both are compatible with the
+suite's GPL-3.0-or-later. The suite contains no libigl or Eigen code: both are submodules.
 
 Running
 -------
@@ -184,7 +203,10 @@ TriangleMeshDistance (José Antonio Fernández Fernández, RWTH Aachen), tinybvh
 ArborX (Andrey Prokopenko, Daniel Arndt, Damien Lebrun-Grandié, Bruno Turcksin and its other authors), on Kokkos, and
 CGAL (the CGAL Open Source Project; its AABB tree by Pierre Alliez, Stéphane Tayeb and Camille Wormser, its spatial
 searching by Hans Tangelder and Andreas Fabri, its Polygon Mesh Processing by Sébastien Loriot, Jane Tournois, Ilker
-O. Yaz and their co-authors).
+O. Yaz and their co-authors), and libigl (led by Alec Jacobson and Daniele Panozzo, with Christian Schüller, Olga
+Diamanti, Qingnan Zhou, Sebastian Koch, Jeremie Dumas, Amir Vaxman, Nico Pietroni, Stefan Brugger, Kenshi Takayama,
+Wenzel Jakob, Nikolas De Giorgis, Luigi Rocca, Leonardo Sacht, Kevin Walliman, Olga Sorkine-Hornung, Teseo Schneider
+and others), on Eigen (Gaël Guennebaud, Benoît Jacob and its other authors).
 They are here because they are among the best at what they do. Their maintainers are welcome to correct how each is
 configured or described: open an issue or a pull request.
 
@@ -194,4 +216,4 @@ License
 GPL-3.0-or-later, matching EBGeometry; see `LICENSE`. The contributed results under `results/` are CC-BY-4.0
 (`LICENSES/CC-BY-4.0.txt`). The comparison libraries under `Submodules/`
 carry their own licenses; CGAL's packages used here are GPL-3.0-or-later (see "Building"), and Boost, which the CGAL
-build downloads, is under the Boost Software License.
+build downloads, is under the Boost Software License; libigl's core and Eigen are MPL-2.0 (see "Building").
