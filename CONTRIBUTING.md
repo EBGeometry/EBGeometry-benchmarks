@@ -15,8 +15,8 @@ python3 bench.py run
 python3 bench.py submit build/results/<file>.json --pr
 ```
 
-A results pull request adds one file under `results/` and nothing else. CI checks it (a full run, from a checkout
-without changes, against a released EBGeometry, with every answer agreeing). Results are published under CC-BY-4.0.
+A results pull request adds one file under `results/` and nothing else. CI checks it (a full run of the whole suite, from a
+checkout without changes, against a released EBGeometry, with every answer agreeing). Results are published under CC-BY-4.0.
 
 Code
 ----

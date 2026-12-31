@@ -149,8 +149,9 @@ python3 bench.py submit build/results/<file>.json        # copies it into result
 python3 bench.py submit build/results/<file>.json --pr   # and opens the pull request from your fork (gh)
 ```
 
-A full run, from a checkout without changes, whose answers all agree, can be contributed: by a pull request
-that adds its file under `results/`. CI checks the file (`python3 bench.py validate`). The results, the
+A full run of the whole suite (not `--only`), from a checkout without changes, whose answers all agree, can be
+contributed; a full run refuses to start when a benchmark that is not optional is not built. Contribute it by a pull
+request that adds its file under `results/`. CI checks the file (`python3 bench.py validate`). The results, the
 description of the machine and, if you choose, your GitHub account are published on the benchmark site;
 nothing names you or your computer otherwise (no hostname, username or paths). `--github ''` leaves the
 account out. To have results removed, open an issue or a pull request that deletes the file.

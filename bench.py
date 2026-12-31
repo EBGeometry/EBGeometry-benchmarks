@@ -331,9 +331,18 @@ def cmd_run(args):
     programs = [p for p in programs if p not in missing or p not in OPTIONAL]
     missing = [p for p in missing if p not in OPTIONAL]
 
-    # A benchmark whose comparison library is not checked out is not built (CMake says so); the others still run.
+    # A benchmark whose comparison library is not checked out is not built (CMake says so). A quick run, or a run of
+    # chosen benchmarks, runs the others; a full run of the suite refuses, since its file would be contributed with
+    # whole comparisons missing and nothing but a printed line to say so.
     if missing:
-        print(f"Not built, so not run: {', '.join(missing)} (see the CMake configure output for why).\n")
+        why = f"{', '.join(missing)} (see the CMake configure output for why)"
+
+        if not args.quick and not args.only:
+            fail(f"not built: {why}. A full run needs every benchmark that is not optional; check out the submodules "
+                 "(git submodule update --init --recursive) and build again, or choose benchmarks with --only "
+                 "(whose results cannot be contributed)")
+
+        print(f"Not built, so not run: {why}.\n")
         programs = [p for p in programs if p not in missing]
 
     if not programs:
@@ -382,6 +391,7 @@ def cmd_run(args):
         "run": {
             "date": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "mode": "quick" if args.quick else "full",
+            "only": args.only.split(",") if args.only else None,
             "duration_s": round(time.monotonic() - t0),
             "threads": threads,
             "pinned_cpu": args.pin_cpu,
@@ -505,6 +515,7 @@ def problems(record, path):
     suite = record["suite"]
     need(not suite.get("dirty"), "the run was made from a checkout with changes")
     need(record["run"].get("mode") == "full", "a quick run measures nothing; contribute a full run")
+    need(not record["run"].get("only"), "a run of only some benchmarks (--only); contribute a run of the whole suite")
     need("EBGeometry" in record["libraries"], "no EBGeometry version")
     ebg = record["libraries"].get("EBGeometry", {}).get("version", "")
     need(re.fullmatch(r"v\d+\.\d+\.\d+", ebg or "") is not None, f"EBGeometry {ebg!r} is not a release")
